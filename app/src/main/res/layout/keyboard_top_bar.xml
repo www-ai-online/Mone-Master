@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/keyboardTopBar"
+    android:layout_width="match_parent"
+    android:layout_height="44dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="8dp">
+
+    <ImageButton
+        android:id="@+id/btnLankaTypeLogo"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Lanka Type Menu"
+        android:padding="6dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_lanka_type_logo" />
+
+    <LinearLayout
+        android:id="@+id/expandedActionsContainer"
+        android:layout_width="0dp"
+        android:layout_height="36dp"
+        android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_vertical|start"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/btnTopConvert"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="2dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Convert"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_convert" />
+
+        <ImageButton
+            android:id="@+id/btnTopSettings"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="2dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Settings"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_settings" />
+
+        <ImageButton
+            android:id="@+id/btnTopModeToggle"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="2dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Mode"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_mode_toggle" />
+
+        <ImageButton
+            android:id="@+id/btnTopEmoji"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="2dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Emoji"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_emoji" />
+
+        <ImageButton
+            android:id="@+id/btnTopClipboard"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="2dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Clipboard"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_clipboard" />
+
+        <ImageButton
+            android:id="@+id/btnTopMic"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="2dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Mic"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_mic" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/rightStatusDot"
+        android:layout_width="12dp"
+        android:layout_height="12dp"
+        android:layout_marginStart="6dp" />
+
+</LinearLayout>

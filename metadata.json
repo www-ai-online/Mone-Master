@@ -1,0 +1,6 @@
+{
+  "name": "Lanka Type",
+  "description": "Lanka Type (ලංකා Type) Sinhala FM & Unicode keyboard with real-time voice typing, 200+ free themes, customizable key borders, Wijesekara auto-composition, and FM converter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
