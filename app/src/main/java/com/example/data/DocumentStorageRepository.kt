@@ -1,3 +1,4 @@
+import androidx.datastore.preferences.preferencesDataStore
 package com.example.data
 
 import android.content.Context
@@ -7,11 +8,11 @@ import android.provider.OpenableColumns
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.content.res.ResourcesCompat
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+// removed unresolved datastore import
+// removed unresolved datastore import
+// removed unresolved datastore import
+// removed unresolved datastore import
+// removed unresolved datastore import
 import com.example.R
 import com.example.model.CustomFontInfo
 import com.example.model.DocumentBlock

@@ -1,3 +1,5 @@
+enum class RibbonTab { HOME, INSERT, LAYOUT, REVIEW, VIEW }
+
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
