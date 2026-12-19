@@ -435,8 +435,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     applyContentUpdate(state.content.copy(blocks = blocks), prev.id, TextRange(0), null)
                 }
             }
-        }
                 else -> {}
+        }
     }
 
     // --- Formatting Actions (Preserve selection & never jump cursor!) ---
@@ -1498,6 +1498,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 is DocumentBlock.PageBreakBlock -> explicitBreaks++
                 is DocumentBlock.HorizontalRuleBlock, is DocumentBlock.ImageBlock -> Unit
             }
+                else -> {}
         }
         val estimatedByWords = ((words / 350) + 1).coerceAtLeast(1)
         return DocumentStats(

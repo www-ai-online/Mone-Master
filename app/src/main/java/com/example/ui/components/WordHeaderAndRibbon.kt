@@ -214,9 +214,9 @@ fun WordHeaderBar(
                                 )
                                 Text(
                                     text = if (state.saveStatus == SaveStatus.SAVED) {
-                                        stringResource(R.string.status_saved)
+                                        "Saved"
                                     } else {
-                                        stringResource(R.string.status_saving)
+                                        "Saving..."
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White.copy(alpha = 0.85f)
@@ -355,14 +355,14 @@ fun WordHeaderBar(
                             )
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.export_html)) },
+                                text = { Text("Export HTML") },
                                 leadingIcon = {
                                     Icon(Icons.Filled.Code, null, tint = Color(0xFFEA580C))
                                 },
                                 onClick = onExportHtml
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.export_txt)) },
+                                text = { Text("Export TXT") },
                                 leadingIcon = {
                                     Icon(Icons.Outlined.Article, null)
                                 },
@@ -394,7 +394,7 @@ private fun SaveStatusBadge(status: SaveStatus) {
             modifier = Modifier.size(12.dp)
         )
         Text(
-            text = if (isSaved) stringResource(R.string.status_saved) else stringResource(R.string.status_saving),
+            text = if (isSaved) "Saved" else "Saving...",
             style = MaterialTheme.typography.labelSmall,
             color = Color.White
         )
@@ -480,12 +480,12 @@ fun RibbonTabsBar(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.AutoAwesome,
-                            contentDescription = stringResource(R.string.fm_fonts),
+                            contentDescription = "FM Fonts",
                             tint = FmIndigo,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = stringResource(R.string.fm_fonts),
+                            text = "FM Fonts",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = FmIndigo
@@ -882,21 +882,21 @@ private fun InsertRibbonTools(
 ) {
     RibbonActionChip(
         icon = Icons.Outlined.TableChart,
-        label = stringResource(R.string.insert_table),
+        label = "Insert Table",
         iconTint = WordCobalt,
         testTag = "insert_table_button",
         onClick = onOpenTableModal
     )
     RibbonActionChip(
         icon = Icons.Filled.HorizontalRule,
-        label = stringResource(R.string.horizontal_line),
+        label = "Horizontal Line",
         iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
         testTag = "insert_hr_button",
         onClick = onHorizontalLine
     )
     RibbonActionChip(
         icon = Icons.Outlined.InsertPageBreak,
-        label = stringResource(R.string.page_break),
+        label = "Page Break",
         iconTint = FmIndigo,
         testTag = "insert_page_break_button",
         onClick = onInsertPageBreak
@@ -1284,6 +1284,9 @@ private val WordCobalt = androidx.compose.ui.graphics.Color(0xFF185ABD)
 private val FmIndigo = androidx.compose.ui.graphics.Color(0xFF3F51B5)
 private val FmIndigoContainer = androidx.compose.ui.graphics.Color(0xFFE8EAF6)
 private val FmIndigoBorder = androidx.compose.ui.graphics.Color(0xFFC5CAE9)
+
+private val EmeraldSaved = androidx.compose.ui.graphics.Color(0xFF10B981)
+private val AmberSaving = androidx.compose.ui.graphics.Color(0xFFF59E0B)
 
 private val com.example.model.FontOption.name: String get() = id
 private val com.example.model.FontOption.label: String get() = displayName
