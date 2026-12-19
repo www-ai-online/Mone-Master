@@ -436,6 +436,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
+                else -> {}
     }
 
     // --- Formatting Actions (Preserve selection & never jump cursor!) ---
