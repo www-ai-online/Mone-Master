@@ -19,13 +19,15 @@ object TopBarController {
         onToggleMode: (() -> Unit)? = null,
         onOpenEmoji: (() -> Unit)? = null,
         onOpenClipboard: (() -> Unit)? = null,
-        onToggleMic: (() -> Unit)? = null
+        onToggleMic: (() -> Unit)? = null,
+        onOpenInfo: (() -> Unit)? = null
     ) {
         val topBar = rootView.findViewById<LinearLayout>(R.id.keyboardTopBar) ?: return
         val btnLogo = rootView.findViewById<ImageButton>(R.id.btnLankaTypeLogo)
         val expandedContainer = rootView.findViewById<LinearLayout>(R.id.expandedActionsContainer)
         val btnConvert = rootView.findViewById<ImageButton>(R.id.btnTopConvert)
         val btnSettings = rootView.findViewById<ImageButton>(R.id.btnTopSettings)
+        val btnInfo = rootView.findViewById<ImageButton>(R.id.btnTopInfo)
         val btnMode = rootView.findViewById<ImageButton>(R.id.btnTopModeToggle)
         val btnEmoji = rootView.findViewById<ImageButton>(R.id.btnTopEmoji)
         val btnClipboard = rootView.findViewById<ImageButton>(R.id.btnTopClipboard)
@@ -68,6 +70,13 @@ object TopBarController {
 
         btnConvert?.setOnClickListener { onOpenConverter() }
         btnSettings?.setOnClickListener { onOpenSettings() }
+        btnInfo?.setOnClickListener {
+            if (onOpenInfo != null) {
+                onOpenInfo()
+            } else {
+                LankaTypeInfoDialog.show(context = context, windowToken = rootView.windowToken)
+            }
+        }
         btnMode?.setOnClickListener { onToggleMode?.invoke() }
         btnEmoji?.setOnClickListener { onOpenEmoji?.invoke() }
         btnClipboard?.setOnClickListener { onOpenClipboard?.invoke() }

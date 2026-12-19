@@ -36,10 +36,14 @@ class ThemeAndVoiceTest {
         val defaults = AppliedKeyboardTheme()
         assertEquals(1.0f, defaults.keySizeScale, 0.001f)
         assertEquals(2.0f, defaults.keySpacingDp, 0.001f)
+        assertEquals(1.0f, defaults.keyTextSizeScale, 0.001f)
         assertTrue(defaults.isDefaultLayout)
 
         val resized = defaults.copy(keySizeScale = 1.15f, keySpacingDp = 4.0f)
         assertFalse(resized.isDefaultLayout)
+
+        val resizedText = defaults.copy(keyTextSizeScale = 1.25f)
+        assertFalse(resizedText.isDefaultLayout)
     }
 
     @Test

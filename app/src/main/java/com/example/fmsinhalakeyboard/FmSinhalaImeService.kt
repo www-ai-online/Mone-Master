@@ -91,6 +91,9 @@ class FmSinhalaImeService : InputMethodService() {
 
     private lateinit var rootContainer: LinearLayout
     private lateinit var topBarContainer: LinearLayout
+    private lateinit var topBarIconsContainer: LinearLayout
+    private lateinit var suggestionBarContainer: LinearLayout
+    private var suggestionController: TypingSuggestionController? = null
     private lateinit var bodyContainer: FrameLayout
     private lateinit var actionStripContainer: LinearLayout
     private lateinit var settingsTouchContainer: FrameLayout
@@ -100,6 +103,8 @@ class FmSinhalaImeService : InputMethodService() {
     private lateinit var langBadgeBg: GradientDrawable
     private lateinit var convertTouchContainer: FrameLayout
     private lateinit var convertIconView: ImageView
+    private lateinit var infoTouchContainer: FrameLayout
+    private lateinit var infoIconView: ImageView
     private lateinit var emojiToggleButton: FrameLayout
     private lateinit var emojiIconView: ImageView
     private lateinit var emojiToggleBg: GradientDrawable
@@ -197,6 +202,7 @@ class FmSinhalaImeService : InputMethodService() {
         topBarStylePrefs.registerOnSharedPreferenceChangeListener(topBarStyleChangeListener)
         loadCurrentThemeState()
         loadSavedEmojis()
+        WordSuggestionEngine.ensureLoaded(this)
 
         clipStore = ClipboardClipManager(SharedPreferencesClipStorage(this))
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -314,6 +320,7 @@ class FmSinhalaImeService : InputMethodService() {
                 refreshEnterKeys()
                 syncUiVisibility()
             }
+            suggestionController?.onStartInput() ?: hideSuggestions()
         }
     }
 
@@ -327,6 +334,7 @@ class FmSinhalaImeService : InputMethodService() {
         uiHandler.removeCallbacksAndMessages(null)
         activeLongPressRunnable = null
         composer.reset()
+        hideSuggestions()
     }
 
     override fun onDestroy() {
@@ -368,6 +376,7 @@ class FmSinhalaImeService : InputMethodService() {
         emojiPanelView = null
         clipboardPanelView = null
         bodyContainer.removeAllViews()
+        hideSuggestions()
         syncUiVisibility()
     }
 
@@ -394,6 +403,29 @@ class FmSinhalaImeService : InputMethodService() {
             }
             setPadding(dp(4), dp(2), dp(4), dp(2))
         }
+
+        topBarIconsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        topBarContainer.addView(topBarIconsContainer)
+
+        suggestionBarContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        topBarContainer.addView(suggestionBarContainer)
 
         val leftGroup = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -557,6 +589,44 @@ class FmSinhalaImeService : InputMethodService() {
         settingsTouchContainer.addView(settingsIconView)
         actionStripContainer.addView(settingsTouchContainer)
 
+        // Info & Guide button inside action strip -> opens LankaTypeInfoDialog
+        val infoBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(6).toFloat()
+            setColor(Color.TRANSPARENT)
+        }
+        infoTouchContainer = FrameLayout(this).apply {
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Lanka Type Info and Guide"
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                marginEnd = dp(2)
+            }
+            background = RippleDrawable(
+                ColorStateList.valueOf(Color.parseColor("#40FFFFFF")),
+                infoBg,
+                null
+            )
+            setOnClickListener {
+                cancelPendingLongPress()
+                stopVoiceIfActive()
+                val token = window?.window?.decorView?.windowToken ?: rootContainer.windowToken
+                LankaTypeInfoDialog.show(
+                    context = this@FmSinhalaImeService,
+                    windowToken = token
+                )
+            }
+        }
+        infoIconView = ImageView(this).apply {
+            setImageResource(R.drawable.ic_info)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            isClickable = false
+            isFocusable = false
+            layoutParams = FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER)
+        }
+        infoTouchContainer.addView(infoIconView)
+        actionStripContainer.addView(infoTouchContainer)
+
         leftGroup.addView(actionStripContainer)
 
         langBadgeBg = GradientDrawable().apply {
@@ -693,7 +763,7 @@ class FmSinhalaImeService : InputMethodService() {
         clipSlot.addView(clipToggleButton)
         clipSlot.addView(clipActiveIndicator)
         leftGroup.addView(clipSlot)
-        topBarContainer.addView(leftGroup)
+        topBarIconsContainer.addView(leftGroup)
 
         // Mic button aligned strictly ABOVE the "9" key (column 9 of 10)
         micBg = GradientDrawable().apply {
@@ -745,7 +815,7 @@ class FmSinhalaImeService : InputMethodService() {
         }
         micTouchContainer.addView(micPulseRing)
         micTouchContainer.addView(micIconView)
-        topBarContainer.addView(micTouchContainer)
+        topBarIconsContainer.addView(micTouchContainer)
 
         // Clickable circular dot indicator aligned above "0" key:
         // GREEN = FM mode (OfficeSuite), GREY = Unicode mode (Gmail / WhatsApp)
@@ -776,6 +846,7 @@ class FmSinhalaImeService : InputMethodService() {
                 isFmMode = !isFmMode
                 updateTopBarState()
                 refreshSpaceLabels()
+                hideSuggestions()
                 if (isEmojiView) showOrRebuildEmojiPanel()
                 if (isClipboardView) showOrRebuildClipboardPanel()
             }
@@ -787,7 +858,33 @@ class FmSinhalaImeService : InputMethodService() {
             background = dotBg
         }
         dotTouchContainer.addView(dotView)
-        topBarContainer.addView(dotTouchContainer)
+        topBarIconsContainer.addView(dotTouchContainer)
+
+        suggestionController = TypingSuggestionController(
+            context = this,
+            topBarIconsView = topBarIconsContainer,
+            suggestionContainer = suggestionBarContainer,
+            inputConnectionProvider = { currentInputConnection },
+            isFmOutputActive = { currentMode == Mode.SINHALA && isFmMode },
+            styleProvider = {
+                val textColor = if (topBarStyle.useCustomBgColor) topBarStyle.iconTint else topBarTheme.iconTint
+                val dividerColor = Color.argb(
+                    85,
+                    Color.red(textColor),
+                    Color.green(textColor),
+                    Color.blue(textColor)
+                )
+                textColor to dividerColor
+            },
+            onAfterSuggestionCommitted = {
+                stopVoiceIfActive()
+                composer.reset()
+                if (isShift && !isCapsLock) {
+                    isShift = false
+                    syncUiVisibility()
+                }
+            }
+        )
 
         updateTopBarState()
         return topBarContainer
@@ -872,6 +969,7 @@ class FmSinhalaImeService : InputMethodService() {
         langBadgeBg.setColor(Color.TRANSPARENT)
 
         convertIconView.setColorFilter(iconTint)
+        infoIconView.setColorFilter(iconTint)
 
         emojiToggleBg.setColor(Color.TRANSPARENT)
         emojiIconView.setColorFilter(if (isEmojiView) themeSpec.accentColor else iconTint)
@@ -1004,6 +1102,7 @@ class FmSinhalaImeService : InputMethodService() {
         updateTopBarState()
         when {
             isEmojiView -> {
+                hideSuggestions()
                 for (panel in cachedPanels.values) {
                     if (panel.visibility == View.VISIBLE) {
                         clearPanelPressedStates(panel)
@@ -1014,6 +1113,7 @@ class FmSinhalaImeService : InputMethodService() {
                 showOrRebuildEmojiPanel()
             }
             isClipboardView -> {
+                hideSuggestions()
                 for (panel in cachedPanels.values) {
                     if (panel.visibility == View.VISIBLE) {
                         clearPanelPressedStates(panel)
@@ -1024,6 +1124,9 @@ class FmSinhalaImeService : InputMethodService() {
                 showOrRebuildClipboardPanel()
             }
             else -> {
+                if (currentMode == Mode.SYMBOLS) {
+                    hideSuggestions()
+                }
                 emojiPanelView?.visibility = View.GONE
                 clipboardPanelView?.visibility = View.GONE
                 val targetKey = activePanelKey()
@@ -1089,12 +1192,16 @@ class FmSinhalaImeService : InputMethodService() {
             AppliedKeyboardTheme.MIN_KEY_SPACING_DP,
             AppliedKeyboardTheme.MAX_KEY_SPACING_DP
         )
-        val fontScale = (0.90f + 0.10f * sizeScale).coerceIn(0.88f, 1.12f)
-        val keyHeightPx = dp(46f * sizeScale)
-        val rowBottomMargin = dp(2f + spacingDp * 2f)
+        val textSizeScale = appliedTheme.keyTextSizeScale.coerceIn(
+            AppliedKeyboardTheme.MIN_KEY_TEXT_SIZE_SCALE,
+            AppliedKeyboardTheme.MAX_KEY_TEXT_SIZE_SCALE
+        )
+        val fontScale = ((0.92f + 0.08f * sizeScale) * textSizeScale).coerceIn(0.72f, 1.48f)
+        val keyHeightPx = dp(48f * sizeScale)
+        val rowBottomMargin = dp(3f + spacingDp * 2f)
         val keySideMargin = dp(spacingDp)
-        val mainTextPx = sp(19f * fontScale)
-        val maxIconPx = dp(28f * fontScale)
+        val mainTextPx = sp(20f * fontScale)
+        val maxIconPx = dp(30f * fontScale)
         val maxHintIconPx = dp(12f * fontScale)
 
         for (row in rows) {
@@ -1111,12 +1218,16 @@ class FmSinhalaImeService : InputMethodService() {
 
             for (key in row) {
                 val weight = when (key) {
-                    "SPACE" -> 4.2f
-                    "SHIFT", "BACK", "?123", "ABC", "ENTER", "LANG" -> 1.35f
+                    "SPACE" -> 4.1f
+                    "?123", "ABC" -> 1.25f
+                    "LANG" -> 1.15f
+                    ",", "." -> 0.95f
+                    "SHIFT", "BACK", "ENTER" -> 1.35f
                     else -> 1.0f
                 }
                 val isSpecial = key in SPECIAL_KEYS
                 val isEnter = key == "ENTER"
+                val isBorderless = key in BORDERLESS_KEYS
                 val shiftState = when {
                     key == "SHIFT" && panelCaps -> 2
                     key == "SHIFT" && panelShift -> 1
@@ -1129,7 +1240,8 @@ class FmSinhalaImeService : InputMethodService() {
                     isSpecial = isSpecial,
                     isEnter = isEnter,
                     shiftState = shiftState,
-                    dpScale = dpScale
+                    dpScale = dpScale,
+                    isBorderlessAction = isBorderless
                 )
                 val rippleColor = ColorStateList.valueOf(
                     if (themeSpec.isDarkText) Color.parseColor("#30000000") else Color.parseColor("#4DFFFFFF")
@@ -1142,7 +1254,7 @@ class FmSinhalaImeService : InputMethodService() {
                     themeSpec.textColor
                 }
                 val effectiveTextColor = when {
-                    isEnter || shiftState > 0 -> Color.WHITE
+                    shiftState > 0 -> Color.WHITE
                     else -> customTextColor
                 }
                 val effectiveHintColor = if (topBarStyle.useCustomKeyTextColor) {
@@ -1174,8 +1286,8 @@ class FmSinhalaImeService : InputMethodService() {
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         weight
                     ).apply {
-                        marginStart = keySideMargin
-                        marginEnd = keySideMargin
+                        marginStart = if (key == "ENTER") dp(spacingDp + 6f) else keySideMargin
+                        marginEnd = if (key == ".") dp(spacingDp + 4f) else keySideMargin
                     }
                 }
 
@@ -1215,7 +1327,7 @@ class FmSinhalaImeService : InputMethodService() {
                         keyFrame.addView(signIcon)
                     }
                 } else if (key == "ENTER") {
-                    val iconSize = dp(21f * fontScale)
+                    val iconSize = dp((24f * fontScale).coerceIn(20f, 32f))
                     val enterIcon = ImageView(this).apply {
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         isClickable = false
@@ -1224,7 +1336,8 @@ class FmSinhalaImeService : InputMethodService() {
                     }
                     val enterLabel = TextView(this).apply {
                         setTextColor(effectiveTextColor)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * fontScale)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f * fontScale)
+                        typeface = Typeface.DEFAULT_BOLD
                         gravity = Gravity.CENTER
                         maxLines = 1
                         isSingleLine = true
@@ -1245,28 +1358,67 @@ class FmSinhalaImeService : InputMethodService() {
                     )
                     enterKeySlotsByPanel[panelKey] = slot
                     applyEnterKeyAppearance(slot, currentEnterAction)
+                } else if (key == "SHIFT") {
+                    val iconRes = when {
+                        panelCaps -> R.drawable.ic_shift_caps
+                        panelShift -> R.drawable.ic_shift_active
+                        else -> R.drawable.ic_shift_normal
+                    }
+                    val iconSize = dp((25f * (0.85f + 0.15f * fontScale)).coerceIn(21f, 32f))
+                    val shiftIcon = ImageView(this).apply {
+                        setImageResource(iconRes)
+                        setColorFilter(effectiveTextColor)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        contentDescription = when {
+                            panelCaps -> "Caps Lock on"
+                            panelShift -> "Shift on"
+                            else -> "Shift"
+                        }
+                        isClickable = false
+                        isFocusable = false
+                        layoutParams = FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER)
+                    }
+                    keyFrame.addView(shiftIcon)
+                } else if (key == "BACK") {
+                    val iconSize = dp((24f * (0.85f + 0.15f * fontScale)).coerceIn(20f, 30f))
+                    val backIcon = ImageView(this).apply {
+                        setImageResource(R.drawable.ic_backspace)
+                        setColorFilter(effectiveTextColor)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        contentDescription = "Backspace"
+                        isClickable = false
+                        isFocusable = false
+                        layoutParams = FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER)
+                    }
+                    keyFrame.addView(backIcon)
+                } else if (key == "LANG") {
+                    val iconSize = dp((24f * (0.85f + 0.15f * fontScale)).coerceIn(20f, 30f))
+                    val globeIcon = ImageView(this).apply {
+                        setImageResource(R.drawable.ic_globe)
+                        setColorFilter(effectiveTextColor)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        contentDescription = if (panelMode == Mode.ENGLISH) "Switch to Sinhala" else "Switch to English"
+                        isClickable = false
+                        isFocusable = false
+                        layoutParams = FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER)
+                    }
+                    keyFrame.addView(globeIcon)
                 } else {
                     val displayLabel = when (key) {
-                        "SHIFT" -> when {
-                            panelCaps -> "⇪"
-                            panelShift -> "⬆"
-                            else -> "↑"
-                        }
-                        "BACK" -> "⌫"
                         "SPACE" -> resolveSpaceLabel(panelMode)
-                        "LANG" -> if (panelMode == Mode.ENGLISH) "සිං" else "En"
                         else -> if (panelMode == Mode.ENGLISH && panelShift) key.uppercase() else key
                     }
                     val baseTextSizeSp = when (key) {
                         "SPACE" -> 14.5f
-                        "?123", "ABC", "LANG" -> 14.5f
-                        "SHIFT", "BACK" -> 18f
-                        else -> 19f
+                        "?123", "ABC" -> 14.5f
+                        ",", "." -> 22f
+                        else -> 20f
                     }
                     val mainText = TextView(this).apply {
                         text = displayLabel
                         setTextColor(effectiveTextColor)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, baseTextSizeSp * fontScale)
+                        typeface = Typeface.DEFAULT_BOLD
                         gravity = Gravity.CENTER
                         maxLines = 1
                         isSingleLine = true
@@ -1370,8 +1522,10 @@ class FmSinhalaImeService : InputMethodService() {
         key: String,
         longPressHint: String?
     ) {
-        if (key == "BACK") {
-            var isBackHeld = false
+        if (key == "BACK" || key == "SPACE") {
+            val repeatDelayMs = if (key == "BACK") BACK_REPEAT_DELAY_MS else SPACE_REPEAT_DELAY_MS
+            val repeatIntervalMs = if (key == "BACK") BACK_REPEAT_INTERVAL_MS else SPACE_REPEAT_INTERVAL_MS
+            var isKeyHeld = false
             var repeatRunnable: Runnable? = null
             view.setOnTouchListener { v, event ->
                 when (event.actionMasked) {
@@ -1381,23 +1535,26 @@ class FmSinhalaImeService : InputMethodService() {
                         v.parent?.requestDisallowInterceptTouchEvent(true)
                         v.drawableHotspotChanged(event.x, event.y)
                         v.isPressed = true
-                        isBackHeld = true
-                        onKeyPress("BACK")
+                        isKeyHeld = true
+                        onKeyPress(key)
                         repeatRunnable?.let { uiHandler.removeCallbacks(it) }
                         val r = object : Runnable {
                             override fun run() {
-                                if (isBackHeld) {
-                                    onKeyPress("BACK")
-                                    uiHandler.postDelayed(this, BACK_REPEAT_INTERVAL_MS)
+                                if (isKeyHeld && v.isPressed && v.isShown) {
+                                    onKeyPress(key)
+                                    uiHandler.postDelayed(this, repeatIntervalMs)
+                                } else {
+                                    isKeyHeld = false
+                                    repeatRunnable = null
                                 }
                             }
                         }
                         repeatRunnable = r
-                        uiHandler.postDelayed(r, BACK_REPEAT_DELAY_MS)
+                        uiHandler.postDelayed(r, repeatDelayMs)
                         true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        isBackHeld = false
+                        isKeyHeld = false
                         v.isPressed = false
                         repeatRunnable?.let { uiHandler.removeCallbacks(it) }
                         repeatRunnable = null
@@ -1528,6 +1685,7 @@ class FmSinhalaImeService : InputMethodService() {
             isShift = false
             syncUiVisibility()
         }
+        refreshSuggestions()
         return action
     }
 
@@ -1544,6 +1702,7 @@ class FmSinhalaImeService : InputMethodService() {
             isShift = false
             syncUiVisibility()
         }
+        refreshSuggestions()
     }
 
     private fun applyCommitAction(
@@ -1821,7 +1980,7 @@ class FmSinhalaImeService : InputMethodService() {
             EnterActionType.NEXT -> R.drawable.ic_action_next
             EnterActionType.PREVIOUS -> R.drawable.ic_action_previous
             EnterActionType.DONE -> R.drawable.ic_action_done
-            EnterActionType.SINGLE_LINE_ENTER, EnterActionType.NEWLINE -> 0
+            EnterActionType.SINGLE_LINE_ENTER, EnterActionType.NEWLINE -> R.drawable.ic_action_enter
         }
         if (iconRes != 0) {
             slot.iconView.setImageResource(iconRes)
@@ -2323,6 +2482,28 @@ class FmSinhalaImeService : InputMethodService() {
         return panel
     }
 
+    private fun hideSuggestions() {
+        val controller = suggestionController
+        if (controller != null) {
+            controller.resetWordAndShowIcons()
+        } else if (::topBarIconsContainer.isInitialized && ::suggestionBarContainer.isInitialized) {
+            SuggestionTopBarHelper.showTopBarIcons(topBarIconsContainer, suggestionBarContainer)
+        }
+    }
+
+    private fun refreshSuggestions() {
+        val controller = suggestionController ?: return
+        if (isEmojiView || isClipboardView || currentMode == Mode.SYMBOLS) {
+            controller.resetWordAndShowIcons()
+            return
+        }
+        controller.refreshFromInputConnection(
+            inputConnection = currentInputConnection,
+            isEnglishMode = currentMode == Mode.ENGLISH,
+            isFmMode = isFmMode
+        )
+    }
+
     private fun onKeyPress(key: String) {
         val ic = currentInputConnection ?: return
 
@@ -2362,6 +2543,7 @@ class FmSinhalaImeService : InputMethodService() {
                 isShift = false
                 isCapsLock = false
                 currentMode = Mode.SYMBOLS
+                hideSuggestions()
                 syncUiVisibility()
             }
             "ABC" -> {
@@ -2369,6 +2551,7 @@ class FmSinhalaImeService : InputMethodService() {
                 isShift = false
                 isCapsLock = false
                 currentMode = Mode.ENGLISH
+                hideSuggestions()
                 syncUiVisibility()
             }
             "LANG" -> {
@@ -2376,11 +2559,13 @@ class FmSinhalaImeService : InputMethodService() {
                 isShift = false
                 isCapsLock = false
                 currentMode = if (currentMode == Mode.SINHALA) Mode.ENGLISH else Mode.SINHALA
+                hideSuggestions()
                 syncUiVisibility()
             }
             "SPACE" -> {
                 composer.reset()
                 ic.commitText(" ", 1)
+                hideSuggestions()
             }
             "ENTER" -> {
                 composer.reset()
@@ -2395,40 +2580,56 @@ class FmSinhalaImeService : InputMethodService() {
                         }
                     }
                 )
+                hideSuggestions()
             }
             "," -> {
                 composer.reset()
-                ic.commitText(",", 1)
+                val outComma = if (isFmMode && currentMode != Mode.ENGLISH) "\"" else ","
+                ic.commitText(outComma, 1)
                 if (isShift && !isCapsLock && currentMode != Mode.SYMBOLS) {
                     isShift = false
                     syncUiVisibility()
                 }
+                hideSuggestions()
             }
             "." -> {
                 composer.reset()
-                ic.commitText(".", 1)
+                val outPeriod = if (isFmMode && currentMode != Mode.ENGLISH) "'" else "."
+                ic.commitText(outPeriod, 1)
                 if (isShift && !isCapsLock && currentMode != Mode.SYMBOLS) {
                     isShift = false
                     syncUiVisibility()
                 }
+                hideSuggestions()
             }
             "BACK" -> {
                 val backAction = composer.backspace(isFmMode)
                 if (backAction != null) {
                     applyCommitAction(ic, backAction)
+                    refreshSuggestions()
                 } else {
                     composer.reset()
                     sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                    uiHandler.postDelayed({ refreshSuggestions() }, 25L)
                 }
             }
             else -> {
                 if (currentMode != Mode.SINHALA) {
                     val uppercase = currentMode == Mode.ENGLISH && (isShift || isCapsLock)
-                    val out = if (uppercase) key.uppercase() else key
+                    val out = when {
+                        currentMode == Mode.SYMBOLS && isFmMode && key == ":" -> "("
+                        uppercase -> key.uppercase()
+                        else -> key
+                    }
                     ic.commitText(out, 1)
                     if (isShift && !isCapsLock && currentMode != Mode.SYMBOLS) {
                         isShift = false
                         syncUiVisibility()
+                    }
+                    if (currentMode == Mode.ENGLISH) {
+                        refreshSuggestions()
+                    } else {
+                        hideSuggestions()
                     }
                     return
                 }
@@ -2440,6 +2641,7 @@ class FmSinhalaImeService : InputMethodService() {
                     isShift = false
                     syncUiVisibility()
                 }
+                refreshSuggestions()
             }
         }
     }
@@ -2467,6 +2669,7 @@ class FmSinhalaImeService : InputMethodService() {
 
     companion object {
         private val SPECIAL_KEYS = setOf("SHIFT", "BACK", "?123", "ABC", "ENTER", "LANG")
+        private val BORDERLESS_KEYS = setOf("SHIFT", "BACK", "?123", "ABC", "LANG", ",", ".", "ENTER")
         private const val PREFS_NAME = KeyboardThemeRepository.PREFS_NAME
         private const val KEY_LOADED_EMOJIS = "loaded_emojis"
         private const val EMOJI_SEPARATOR = "\t"
@@ -2475,5 +2678,7 @@ class FmSinhalaImeService : InputMethodService() {
         private const val SHIFT_TRIPLE_TAP_WINDOW_MS = 1000L
         private const val BACK_REPEAT_DELAY_MS = 300L
         private const val BACK_REPEAT_INTERVAL_MS = 45L
+        private const val SPACE_REPEAT_DELAY_MS = 350L
+        private const val SPACE_REPEAT_INTERVAL_MS = 65L
     }
 }

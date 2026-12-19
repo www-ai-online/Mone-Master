@@ -55,20 +55,25 @@ data class AppliedKeyboardTheme(
     val borderEnabled: Boolean = true,
     val borderShape: KeyBorderShape = KeyBorderShape.ROUNDED,
     val keySizeScale: Float = DEFAULT_KEY_SIZE_SCALE,
-    val keySpacingDp: Float = DEFAULT_KEY_SPACING_DP
+    val keySpacingDp: Float = DEFAULT_KEY_SPACING_DP,
+    val keyTextSizeScale: Float = DEFAULT_KEY_TEXT_SIZE_SCALE
 ) {
     val isDefaultLayout: Boolean
         get() = kotlin.math.abs(keySizeScale - DEFAULT_KEY_SIZE_SCALE) < 0.005f &&
-            kotlin.math.abs(keySpacingDp - DEFAULT_KEY_SPACING_DP) < 0.05f
+            kotlin.math.abs(keySpacingDp - DEFAULT_KEY_SPACING_DP) < 0.05f &&
+            kotlin.math.abs(keyTextSizeScale - DEFAULT_KEY_TEXT_SIZE_SCALE) < 0.005f
 
     companion object {
         const val DEFAULT_THEME_ID = "color_02"
         const val DEFAULT_KEY_SIZE_SCALE = 1.0f
         const val DEFAULT_KEY_SPACING_DP = 2.0f
+        const val DEFAULT_KEY_TEXT_SIZE_SCALE = 1.0f
         const val MIN_KEY_SIZE_SCALE = 0.85f
         const val MAX_KEY_SIZE_SCALE = 1.25f
         const val MIN_KEY_SPACING_DP = 1.0f
         const val MAX_KEY_SPACING_DP = 6.0f
+        const val MIN_KEY_TEXT_SIZE_SCALE = 0.75f
+        const val MAX_KEY_TEXT_SIZE_SCALE = 1.40f
     }
 }
 
@@ -80,6 +85,7 @@ object KeyboardThemeRepository {
     const val KEY_BORDER_SHAPE = "keyboard_border_shape"
     const val KEY_SIZE_SCALE = "keyboard_key_size_scale"
     const val KEY_SPACING_DP = "keyboard_key_spacing_dp"
+    const val KEY_TEXT_SIZE_SCALE = "keyboard_key_text_size_scale"
 
     val colorThemes: List<KeyboardThemeSpec> by lazy { buildColorThemes() }
     val gradientThemes: List<KeyboardThemeSpec> by lazy { buildGradientThemes() }
@@ -107,12 +113,15 @@ object KeyboardThemeRepository {
             .coerceIn(AppliedKeyboardTheme.MIN_KEY_SIZE_SCALE, AppliedKeyboardTheme.MAX_KEY_SIZE_SCALE)
         val spacingDp = prefs.getFloat(KEY_SPACING_DP, AppliedKeyboardTheme.DEFAULT_KEY_SPACING_DP)
             .coerceIn(AppliedKeyboardTheme.MIN_KEY_SPACING_DP, AppliedKeyboardTheme.MAX_KEY_SPACING_DP)
+        val textSizeScale = prefs.getFloat(KEY_TEXT_SIZE_SCALE, AppliedKeyboardTheme.DEFAULT_KEY_TEXT_SIZE_SCALE)
+            .coerceIn(AppliedKeyboardTheme.MIN_KEY_TEXT_SIZE_SCALE, AppliedKeyboardTheme.MAX_KEY_TEXT_SIZE_SCALE)
         return AppliedKeyboardTheme(
             themeId = if (themeById.containsKey(id)) id else AppliedKeyboardTheme.DEFAULT_THEME_ID,
             borderEnabled = borderEnabled,
             borderShape = shape,
             keySizeScale = sizeScale,
-            keySpacingDp = spacingDp
+            keySpacingDp = spacingDp,
+            keyTextSizeScale = textSizeScale
         )
     }
 
@@ -134,6 +143,13 @@ object KeyboardThemeRepository {
                 applied.keySpacingDp.coerceIn(
                     AppliedKeyboardTheme.MIN_KEY_SPACING_DP,
                     AppliedKeyboardTheme.MAX_KEY_SPACING_DP
+                )
+            )
+            .putFloat(
+                KEY_TEXT_SIZE_SCALE,
+                applied.keyTextSizeScale.coerceIn(
+                    AppliedKeyboardTheme.MIN_KEY_TEXT_SIZE_SCALE,
+                    AppliedKeyboardTheme.MAX_KEY_TEXT_SIZE_SCALE
                 )
             )
             .apply()
@@ -181,7 +197,8 @@ object KeyboardThemeRepository {
         isSpecial: Boolean,
         isEnter: Boolean,
         shiftState: Int, // 0 = normal, 1 = shift, 2 = caps
-        dpScale: Float
+        dpScale: Float,
+        isBorderlessAction: Boolean = false
     ): Drawable {
         val radii = floatArrayOf(
             applied.borderShape.topStartDp * dpScale,
@@ -194,19 +211,22 @@ object KeyboardThemeRepository {
             applied.borderShape.bottomStartDp * dpScale
         )
 
+        val transparentAction = isBorderlessAction && shiftState == 0
+
         val fillColor = when {
             shiftState == 2 -> parseHexColor("#16A34A")
             shiftState == 1 -> spec.accentColor
-            isEnter -> spec.accentColor
+            transparentAction -> 0x00000000
             !applied.borderEnabled -> 0x00000000
             applied.borderShape.isOutlineEmphasis -> {
                 if (spec.isDarkText) argbInt(40, 255, 255, 255) else argbInt(120, 12, 16, 24)
             }
-            isSpecial -> spec.specialKeyColor
+            isSpecial || isEnter -> spec.specialKeyColor
             else -> spec.keyColor
         }
 
         val strokeWidthPx = when {
+            transparentAction -> 0
             !applied.borderEnabled -> 0
             spec.category == ThemeCategory.BORDER -> max(2, (1.5f * dpScale).toInt())
             applied.borderShape.isOutlineEmphasis -> max(2, (1.6f * dpScale).toInt())
@@ -214,6 +234,7 @@ object KeyboardThemeRepository {
         }
 
         val strokeColor = when {
+            transparentAction -> 0x00000000
             !applied.borderEnabled -> 0x00000000
             spec.category == ThemeCategory.BORDER -> spec.defaultBorderColor
             applied.borderShape.isOutlineEmphasis -> spec.defaultBorderColor

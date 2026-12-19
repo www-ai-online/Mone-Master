@@ -11,6 +11,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
+import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
@@ -36,39 +37,57 @@ object FmConverterDialog {
         val btnSwap = view.findViewById<Button>(R.id.btnSwapDirection)
         val etInput = view.findViewById<EditText>(R.id.etConverterInput)
         val tvOutput = view.findViewById<TextView>(R.id.tvConverterOutput)
+        val tvRawAscii = view.findViewById<TextView>(R.id.tvConverterRawAscii)
         val btnCopy = view.findViewById<Button>(R.id.btnConverterCopy)
         val btnInsert = view.findViewById<Button>(R.id.btnConverterInsert)
 
-        val fmFont: Typeface? = try {
-            ResourcesCompat.getFont(context, R.font.fm_bindu)
+        val abhayaFont: Typeface? = try {
+            ResourcesCompat.getFont(context, R.font.abhaya_libre)
         } catch (_: Exception) {
             null
         }
         var direction = FmConverter.Direction.UNICODE_TO_FM
+        var rawOutput = ""
+
+        fun renderOutput(inputStr: String) {
+            rawOutput = FmConverter.convert(inputStr, direction)
+            if (direction == FmConverter.Direction.UNICODE_TO_FM) {
+                tvOutput.typeface = abhayaFont ?: Typeface.DEFAULT
+                tvOutput.text = inputStr
+                if (rawOutput.isNotEmpty()) {
+                    tvRawAscii.text = "FM ASCII (Copy): $rawOutput"
+                    tvRawAscii.visibility = View.VISIBLE
+                } else {
+                    tvRawAscii.visibility = View.GONE
+                }
+            } else {
+                tvOutput.typeface = abhayaFont ?: Typeface.DEFAULT
+                tvOutput.text = rawOutput
+                tvRawAscii.visibility = View.GONE
+            }
+        }
 
         fun updateFontsAndResult() {
             if (direction == FmConverter.Direction.UNICODE_TO_FM) {
-                tvDirection.text = "Unicode → FM"
+                tvDirection.text = "Unicode → FM (Abhaya)"
                 etInput.typeface = Typeface.DEFAULT
-                tvOutput.typeface = fmFont ?: Typeface.DEFAULT
             } else {
                 tvDirection.text = "FM → Unicode"
-                etInput.typeface = fmFont ?: Typeface.DEFAULT
-                tvOutput.typeface = Typeface.DEFAULT
+                etInput.typeface = Typeface.MONOSPACE
             }
-            tvOutput.text = FmConverter.convert(etInput.text.toString(), direction)
+            renderOutput(etInput.text.toString())
         }
 
         etInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                tvOutput.text = FmConverter.convert(s?.toString().orEmpty(), direction)
+                renderOutput(s?.toString().orEmpty())
             }
             override fun afterTextChanged(s: Editable?) {}
         })
 
         btnSwap.setOnClickListener {
-            val currentOut = tvOutput.text.toString()
+            val currentOut = rawOutput
             direction = if (direction == FmConverter.Direction.UNICODE_TO_FM) {
                 FmConverter.Direction.FM_TO_UNICODE
             } else {
@@ -80,10 +99,9 @@ object FmConverterDialog {
         }
 
         btnCopy.setOnClickListener {
-            val text = tvOutput.text.toString()
-            if (text.isNotEmpty()) {
+            if (rawOutput.isNotEmpty()) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Converted Text", text))
+                cm.setPrimaryClip(ClipData.newPlainText("Converted Text", rawOutput))
                 Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
             }
         }
@@ -104,9 +122,8 @@ object FmConverterDialog {
         }
 
         btnInsert.setOnClickListener {
-            val text = tvOutput.text.toString()
-            if (text.isNotEmpty()) {
-                onInsertText?.invoke(text)
+            if (rawOutput.isNotEmpty()) {
+                onInsertText?.invoke(rawOutput)
             }
             dialog.dismiss()
         }

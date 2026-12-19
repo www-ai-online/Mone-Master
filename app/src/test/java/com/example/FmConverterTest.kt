@@ -96,4 +96,40 @@ class FmConverterTest {
             FmConverter.convert("ලංකා", FmConverter.Direction.UNICODE_TO_FM)
         )
     }
+
+    @Test
+    fun convertsThaAndColonWithoutSwap() {
+        assertEquals(":", FmConverter.convertUniToFm("ථ"))
+        assertEquals("f:", FmConverter.convertUniToFm("ථෙ"))
+        assertEquals("f:a", FmConverter.convertUniToFm("ථේ"))
+        assertEquals("(", FmConverter.convertUniToFm(":"))
+        assertEquals(":(", FmConverter.convertUniToFm("ථ:"))
+        assertEquals("ථෙ", FmConverter.fmToUnicode("f:"))
+        assertEquals("ථේ", FmConverter.fmToUnicode("f:a"))
+        assertEquals("ථා", FmConverter.fmToUnicode(":d"))
+        assertEquals(":", FmConverter.fmToUnicode(":"))
+        assertEquals("(", FmConverter.fmToUnicode("("))
+        assertEquals(":(", FmConverter.fmToUnicode(":("))
+    }
+
+    @Test
+    fun preservesPunctuationPeriodAndCommaInFmToUnicode() {
+        assertEquals(".,", FmConverter.fmToUnicode(".,"))
+        assertEquals(",.", FmConverter.fmToUnicode(",."))
+        assertEquals(".", FmConverter.fmToUnicode("."))
+        assertEquals(",", FmConverter.fmToUnicode(","))
+        assertEquals("අමිල .,", FmConverter.fmToUnicode("අමිල .,"))
+        assertEquals("() -: '|/", FmConverter.fmToUnicode("() -: '|/"))
+        assertEquals("අමිල () -: '|/", FmConverter.fmToUnicode("අමිල () -: '|/"))
+        assertEquals("2026/09/04 (12:30) - 50%", FmConverter.fmToUnicode("2026/09/04 (12:30) - 50%"))
+        assertEquals("1,000", FmConverter.fmToUnicode("1,000"))
+        assertEquals("\"", FmConverter.fmToUnicode("\""))
+        assertEquals("'", FmConverter.fmToUnicode("'"))
+        assertEquals("සිංහල", FmConverter.fmToUnicode("isxy,"))
+        assertEquals("ලංකා", FmConverter.fmToUnicode(",xld"))
+        assertEquals("පරිගණක", FmConverter.fmToUnicode("mß.Kl"))
+        assertEquals("ගා", FmConverter.fmToUnicode(".d"))
+        assertEquals("ගු", FmConverter.fmToUnicode(".="))
+        assertEquals("තු", FmConverter.fmToUnicode(";="))
+    }
 }

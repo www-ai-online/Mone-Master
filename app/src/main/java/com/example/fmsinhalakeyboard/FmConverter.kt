@@ -58,7 +58,7 @@ object FmConverter {
         "ත" to ";", "තා" to ";d", "තැ" to ";e", "තෑ" to ";E", "ති" to ";s", "තී" to ";S",
         "තු" to ";=", "තූ" to ";+", "තෙ" to "f;", "තේ" to "f;a", "තො" to "f;d", "තෝ" to "f;da",
         "තෞ" to "f;!", "ත්" to ";a", "තං" to ";x", "තඃ" to ";#",
-        "ථ" to "(", "ථී" to "Ò", "ථෙ" to "f(", "ථේ" to "f(a", "ථො" to "f(d", "ථෝ" to "f(da",
+        "ථ" to ":", "ථී" to "Ò", "ථෙ" to "f:", "ථේ" to "f:a", "ථො" to "f:d", "ථෝ" to "f:da",
         "ද" to "o", "දා" to "od", "දැ" to "oe", "දෑ" to "oE", "දි" to "È", "දී" to "§",
         "දු" to "ÿ", "දූ" to "¥", "දෙ" to "fo", "දේ" to "foa", "දො" to "fod", "දෝ" to "foda",
         "දෞ" to "fo!", "ද්" to "oa", "දං" to "ox", "දඃ" to "o#",
@@ -114,7 +114,8 @@ object FmConverter {
         "ි" to "s", "ී" to "S", "ු" to "q", "ූ" to "Q",
         "ෘ" to "D", "ෲ" to "DD", "ෙ" to "f", "ේ" to "fa", "ෛ" to "ff",
         "ො" to "fd", "ෝ" to "fda", "ෞ" to "f!", "ඃ" to "#",
-        "ෟ" to "!", "ං" to "x", "ංඃ" to "x#", "්‍ර" to "%", "්‍ය" to "H"
+        "ෟ" to "!", "ං" to "x", "ංඃ" to "x#", "්‍ර" to "%", "්‍ය" to "H",
+        ":" to "("
     )
 
     private val MAX_KEY_LEN = FM_KEY_MAP.keys.maxOf { it.length }
@@ -163,7 +164,7 @@ object FmConverter {
         "l" to "ක", "L" to "ඛ", "." to "ග", ">" to "ඝ", "Ù" to "ඞ", "Õ" to "ඟ",
         "p" to "ච", "P" to "ඡ", "c" to "ජ", "C" to "ඣ", "[" to "ඤ", "{" to "ඥ",
         "g" to "ට", "G" to "ඨ", "v" to "ඩ", "V" to "ඪ", "K" to "ණ", "~" to "ඬ",
-        ";" to "ත", "(" to "ථ", ":" to "ථ", "o" to "ද", "O" to "ධ", "k" to "න", "|" to "ඳ",
+        ";" to "ත", ":" to "ථ", "o" to "ද", "O" to "ධ", "k" to "න", "|" to "ඳ",
         "m" to "ප", "M" to "ඵ", "n" to "බ", "N" to "භ", "u" to "ම", "U" to "ඹ",
         "h" to "ය", "r" to "ර", "," to "ල", "j" to "ව", "Y" to "ශ", "I" to "ෂ",
         "i" to "ස", "y" to "හ", "<" to "ළ", "*" to "ෆ"
@@ -176,6 +177,7 @@ object FmConverter {
         map["laI"] = "ක්ෂ"
         map["f*a"] = "ෆේ"
         map["f*"] = "ෆෙ"
+        map["("] = ":"
         for ((uni, fm) in FM_KEY_MAP) {
             if (!map.containsKey(fm)) {
                 map[fm] = uni
@@ -254,11 +256,12 @@ object FmConverter {
                 }
             }
 
-            // 3. Longest-match against reverse FM table (handles flda, fld, fla, fl, ñ, ú, ß, l=, ÿ, etc.)
+            // 3. Longest-match multi-character tokens first (handles flda, fld, fla, fl, ñ, l=, .=, ;=, etc.)
+            val ch = text[i]
             val maxLen = minOf(MAX_FM_KEY_LEN, text.length - i)
             var matchedLen = 0
             var mapped: String? = null
-            for (len in maxLen downTo 1) {
+            for (len in maxLen downTo 2) {
                 val candidate = text.substring(i, i + len)
                 val found = REVERSE_FM_MAP[candidate]
                 if (found != null) {
@@ -270,13 +273,43 @@ object FmConverter {
             if (mapped != null) {
                 out.append(mapped)
                 i += matchedLen
-            } else {
-                out.append(text[i])
-                i += 1
+                continue
             }
+
+            // 4. For single-char ambiguous ASCII symbols (., , ( ) : ; ' | / etc.),
+            // keep the literal symbol unless directly attached to an FM letter/extended glyph.
+            if (ch in AMBIGUOUS_FM_SYMBOLS && !hasAdjacentFmLetter(text, i)) {
+                out.append(ch)
+                i += 1
+                continue
+            }
+
+            val singleMapped = REVERSE_FM_MAP[ch.toString()]
+            if (singleMapped != null) {
+                out.append(singleMapped)
+            } else {
+                out.append(ch)
+            }
+            i += 1
         }
         return out.toString()
     }
+
+    private fun hasAdjacentFmLetter(text: String, index: Int): Boolean {
+        val prev = if (index > 0) text[index - 1] else null
+        val next = if (index + 1 < text.length) text[index + 1] else null
+        return (prev != null && isFmLetterOrExt(prev)) || (next != null && isFmLetterOrExt(next))
+    }
+
+    private fun isFmLetterOrExt(c: Char): Boolean {
+        if (c in 'a'..'z' || c in 'A'..'Z') return true
+        return c.code in 0x00A0..0x024F || c == '™' || c == '–' || c == '—' || c == '“' || c == '”'
+    }
+
+    private val AMBIGUOUS_FM_SYMBOLS: Set<Char> = setOf(
+        '.', ',', ';', ':', '(', ')', '-', '\'', '"', '|', '/',
+        '<', '>', '[', ']', '{', '}', '~', '*', '?', '=', '+', '%', '!', '#'
+    )
 
     private fun matchFmConsonant(text: String, start: Int): Pair<Int, String>? {
         if (start + 2 <= text.length) {
