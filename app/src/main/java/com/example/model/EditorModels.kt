@@ -124,13 +124,6 @@ data class CustomFontInfo(
         }
 }
 
-data class FontOption(
-    val name: String,
-    val label: String,
-    val isCustomFm: Boolean = false,
-    val customFontId: String? = null
-)
-
 data class FontSizeOption(
     val pt: Int,
     val label: String
