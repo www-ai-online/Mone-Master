@@ -93,8 +93,8 @@ class ThemeAndVoiceTest {
 
     @Test
     fun `symbols shift layout includes all extended symbols shown in reference layout`() {
-        assertEquals(5, FmKeyboardLayouts.symbolRows.size)
-        assertEquals(5, FmKeyboardLayouts.symbolShiftRows.size)
+        assertEquals(4, FmKeyboardLayouts.symbolRows.size)
+        assertEquals(4, FmKeyboardLayouts.symbolShiftRows.size)
         val flattened = FmKeyboardLayouts.symbolShiftRows.flatten().toSet()
         val requiredSymbols = listOf(
             "~", "±", "×", "÷", "•", "°", "`", "´", "{", "}",

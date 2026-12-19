@@ -61,16 +61,20 @@ class FmSinhalaImeService : InputMethodService() {
     }
 
     private var currentMode = Mode.SINHALA
+    private var lastLanguageMode = Mode.SINHALA
     private var isShift = false
     private var isCapsLock = false
     private var shiftTapCount = 0
     private var lastShiftTapTimeMs = 0L
     private var isFmMode = true
     private var isEmojiView = false
+    private var isGifView = false
     private var isClipboardView = false
     private var isTopBarDrawerOpen = false
     private var isVoiceListening = false
     private var selectedEmojiCategoryIndex = 0
+    private var selectedGifCategoryIndex = 0
+    private var emojiFilterKeyword: String = ""
 
     private var appliedTheme = AppliedKeyboardTheme()
     private var themeSpec = KeyboardThemeRepository.getThemeById(AppliedKeyboardTheme.DEFAULT_THEME_ID)
@@ -113,6 +117,10 @@ class FmSinhalaImeService : InputMethodService() {
     private lateinit var clipIconView: ImageView
     private lateinit var clipToggleBg: GradientDrawable
     private lateinit var clipActiveIndicator: View
+    private lateinit var gifToggleButton: FrameLayout
+    private lateinit var gifToggleLabel: TextView
+    private lateinit var gifToggleBg: GradientDrawable
+    private lateinit var gifActiveIndicator: View
     private lateinit var micTouchContainer: FrameLayout
     private lateinit var micPulseRing: View
     private lateinit var micIconView: ImageView
@@ -127,6 +135,7 @@ class FmSinhalaImeService : InputMethodService() {
     private val spaceLabelsByPanel = mutableMapOf<PanelKey, TextView>()
     private val enterKeySlotsByPanel = mutableMapOf<PanelKey, EnterKeySlot>()
     private var emojiPanelView: LinearLayout? = null
+    private var gifPanelView: LinearLayout? = null
     private var clipboardPanelView: LinearLayout? = null
     private var bottomInsetPx = 0
 
@@ -271,6 +280,7 @@ class FmSinhalaImeService : InputMethodService() {
         spaceLabelsByPanel.clear()
         enterKeySlotsByPanel.clear()
         emojiPanelView = null
+        gifPanelView = null
         clipboardPanelView = null
         getOrBuildPanel(PanelKey.SIN_NORMAL)
         getOrBuildPanel(PanelKey.SIN_SHIFT)
@@ -302,6 +312,7 @@ class FmSinhalaImeService : InputMethodService() {
             isCapsLock = false
             shiftTapCount = 0
             isEmojiView = false
+            isGifView = false
             isClipboardView = false
             isTopBarDrawerOpen = false
             if (::actionStripContainer.isInitialized) {
@@ -374,6 +385,7 @@ class FmSinhalaImeService : InputMethodService() {
         spaceLabelsByPanel.clear()
         enterKeySlotsByPanel.clear()
         emojiPanelView = null
+        gifPanelView = null
         clipboardPanelView = null
         bodyContainer.removeAllViews()
         hideSuggestions()
@@ -653,12 +665,14 @@ class FmSinhalaImeService : InputMethodService() {
                 isCapsLock = false
                 shiftTapCount = 0
                 isEmojiView = false
+                isGifView = false
                 isClipboardView = false
                 isTopBarDrawerOpen = false
                 if (::actionStripContainer.isInitialized) {
                     actionStripContainer.visibility = View.GONE
                 }
                 currentMode = if (currentMode == Mode.SINHALA) Mode.ENGLISH else Mode.SINHALA
+                lastLanguageMode = currentMode
                 syncUiVisibility()
             }
         }
@@ -693,6 +707,7 @@ class FmSinhalaImeService : InputMethodService() {
                 composer.reset()
                 shiftTapCount = 0
                 isEmojiView = !isEmojiView
+                isGifView = false
                 isClipboardView = false
                 syncUiVisibility()
             }
@@ -742,6 +757,7 @@ class FmSinhalaImeService : InputMethodService() {
                 shiftTapCount = 0
                 isClipboardView = !isClipboardView
                 isEmojiView = false
+                isGifView = false
                 if (isClipboardView) {
                     syncFromSystemClipboard(forceIfChanged = false)
                 }
@@ -763,6 +779,60 @@ class FmSinhalaImeService : InputMethodService() {
         clipSlot.addView(clipToggleButton)
         clipSlot.addView(clipActiveIndicator)
         leftGroup.addView(clipSlot)
+
+        gifToggleBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(6).toFloat()
+            setColor(Color.TRANSPARENT)
+        }
+        val gifSlot = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(34)).apply {
+                marginStart = dp(2)
+            }
+        }
+        gifToggleButton = FrameLayout(this).apply {
+            isClickable = true
+            isFocusable = true
+            contentDescription = "GIF picker"
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            background = RippleDrawable(
+                ColorStateList.valueOf(Color.parseColor("#40FFFFFF")),
+                gifToggleBg,
+                null
+            )
+            setOnClickListener {
+                cancelPendingLongPress()
+                composer.reset()
+                shiftTapCount = 0
+                isGifView = !isGifView
+                isEmojiView = false
+                isClipboardView = false
+                syncUiVisibility()
+            }
+        }
+        gifToggleLabel = TextView(this).apply {
+            text = "GIF"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            isClickable = false
+            isFocusable = false
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        gifToggleButton.addView(gifToggleLabel)
+        gifActiveIndicator = View(this).apply {
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(dp(20), dp(2), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        }
+        gifSlot.addView(gifToggleButton)
+        gifSlot.addView(gifActiveIndicator)
+        leftGroup.addView(gifSlot)
         topBarIconsContainer.addView(leftGroup)
 
         // Mic button aligned strictly ABOVE the "9" key (column 9 of 10)
@@ -844,10 +914,12 @@ class FmSinhalaImeService : InputMethodService() {
                 cancelPendingLongPress()
                 composer.reset()
                 isFmMode = !isFmMode
+                rebuildKeyPanelsPreservingOverlay()
                 updateTopBarState()
                 refreshSpaceLabels()
                 hideSuggestions()
                 if (isEmojiView) showOrRebuildEmojiPanel()
+                if (isGifView) showOrRebuildGifPanel()
                 if (isClipboardView) showOrRebuildClipboardPanel()
             }
         }
@@ -981,6 +1053,13 @@ class FmSinhalaImeService : InputMethodService() {
         clipActiveIndicator.visibility = if (isClipboardView) View.VISIBLE else View.GONE
         clipActiveIndicator.setBackgroundColor(themeSpec.accentColor)
 
+        if (::gifToggleLabel.isInitialized) {
+            gifToggleBg.setColor(Color.TRANSPARENT)
+            gifToggleLabel.setTextColor(if (isGifView) themeSpec.accentColor else iconTint)
+            gifActiveIndicator.visibility = if (isGifView) View.VISIBLE else View.GONE
+            gifActiveIndicator.setBackgroundColor(themeSpec.accentColor)
+        }
+
         // Pulsing listening indicator around the Mic icon (no "REC" text)
         micBg.setColor(Color.TRANSPARENT)
         micBg.setStroke(0, Color.TRANSPARENT)
@@ -1098,6 +1177,23 @@ class FmSinhalaImeService : InputMethodService() {
         }
     }
 
+    private fun rebuildKeyPanelsPreservingOverlay() {
+        for (panel in cachedPanels.values) {
+            bodyContainer.removeView(panel)
+        }
+        cachedPanels.clear()
+        spaceLabelsByPanel.clear()
+        enterKeySlotsByPanel.clear()
+        if (!isEmojiView && !isGifView && !isClipboardView) {
+            syncUiVisibility()
+        }
+    }
+
+    private fun resolveKeyDisplayLabel(key: String, panelMode: Mode, panelShift: Boolean): String = when (key) {
+        "SPACE" -> resolveSpaceLabel(panelMode)
+        else -> if (panelMode == Mode.ENGLISH && panelShift) key.uppercase() else key
+    }
+
     private fun syncUiVisibility() {
         updateTopBarState()
         when {
@@ -1109,8 +1205,21 @@ class FmSinhalaImeService : InputMethodService() {
                         panel.visibility = View.GONE
                     }
                 }
+                gifPanelView?.visibility = View.GONE
                 clipboardPanelView?.visibility = View.GONE
                 showOrRebuildEmojiPanel()
+            }
+            isGifView -> {
+                hideSuggestions()
+                for (panel in cachedPanels.values) {
+                    if (panel.visibility == View.VISIBLE) {
+                        clearPanelPressedStates(panel)
+                        panel.visibility = View.GONE
+                    }
+                }
+                emojiPanelView?.visibility = View.GONE
+                clipboardPanelView?.visibility = View.GONE
+                showOrRebuildGifPanel()
             }
             isClipboardView -> {
                 hideSuggestions()
@@ -1121,6 +1230,7 @@ class FmSinhalaImeService : InputMethodService() {
                     }
                 }
                 emojiPanelView?.visibility = View.GONE
+                gifPanelView?.visibility = View.GONE
                 showOrRebuildClipboardPanel()
             }
             else -> {
@@ -1128,6 +1238,7 @@ class FmSinhalaImeService : InputMethodService() {
                     hideSuggestions()
                 }
                 emojiPanelView?.visibility = View.GONE
+                gifPanelView?.visibility = View.GONE
                 clipboardPanelView?.visibility = View.GONE
                 val targetKey = activePanelKey()
                 val targetPanel = getOrBuildPanel(targetKey)
@@ -1273,9 +1384,19 @@ class FmSinhalaImeService : InputMethodService() {
                     PanelKey.SIN_SHIFT -> FmKeyboardLayouts.SINHALA_SHIFT_LONG_PRESS_MAP[key]
                     else -> null
                 }
+                val fmSymbolHint = if (isFmMode) {
+                    when (panelKey) {
+                        PanelKey.SYMBOLS, PanelKey.SYMBOLS_SHIFT -> FmKeyboardLayouts.FM_SYMBOL_OUTPUT_HINTS[key]
+                        PanelKey.SIN_NORMAL, PanelKey.SIN_SHIFT -> if (key == ",") "," else null
+                        else -> null
+                    }
+                } else {
+                    null
+                }
+                val cornerHint = longPressHint ?: fmSymbolHint
 
                 val isSignKey = key in FmKeyboardLayouts.SIGN_DRAWABLE_MAP
-                val isHintSign = longPressHint != null && longPressHint in FmKeyboardLayouts.SIGN_DRAWABLE_MAP
+                val isHintSign = cornerHint != null && cornerHint in FmKeyboardLayouts.SIGN_DRAWABLE_MAP
 
                 val keyFrame = FrameLayout(this).apply {
                     isClickable = true
@@ -1392,22 +1513,89 @@ class FmSinhalaImeService : InputMethodService() {
                     }
                     keyFrame.addView(backIcon)
                 } else if (key == "LANG") {
-                    val iconSize = dp((24f * (0.85f + 0.15f * fontScale)).coerceIn(20f, 30f))
-                    val globeIcon = ImageView(this).apply {
-                        setImageResource(R.drawable.ic_globe)
-                        setColorFilter(effectiveTextColor)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        contentDescription = if (panelMode == Mode.ENGLISH) "Switch to Sinhala" else "Switch to English"
+                    val langModeForLabel = if (panelMode == Mode.SYMBOLS) lastLanguageMode else panelMode
+                    val langBadgeInsideGlobe = if (langModeForLabel == Mode.SINHALA) "සි" else "E"
+                    val globeSize = dp((27f * (0.88f + 0.12f * fontScale)).coerceIn(24f, 34f))
+                    val globeHolder = FrameLayout(this).apply {
                         isClickable = false
                         isFocusable = false
-                        layoutParams = FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER)
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
                     }
-                    keyFrame.addView(globeIcon)
+                    val globeIcon = ImageView(this).apply {
+                        setImageResource(R.drawable.ic_globe_cutout)
+                        setColorFilter(effectiveTextColor)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        contentDescription = if (langModeForLabel == Mode.ENGLISH) "Switch to Sinhala" else "Switch to English"
+                        isClickable = false
+                        isFocusable = false
+                        layoutParams = FrameLayout.LayoutParams(globeSize, globeSize, Gravity.CENTER)
+                    }
+                    val insideTextSp = if (langModeForLabel == Mode.SINHALA) {
+                        (9.5f * fontScale).coerceIn(8.5f, 12f)
+                    } else {
+                        (10.5f * fontScale).coerceIn(9f, 13f)
+                    }
+                    val insideText = TextView(this).apply {
+                        text = langBadgeInsideGlobe
+                        setTextColor(effectiveTextColor)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, insideTextSp)
+                        typeface = Typeface.DEFAULT_BOLD
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        includeFontPadding = false
+                        isClickable = false
+                        isFocusable = false
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            Gravity.CENTER
+                        )
+                    }
+                    globeHolder.addView(globeIcon)
+                    globeHolder.addView(insideText)
+                    keyFrame.addView(globeHolder)
+                } else if (key == "?123") {
+                    val symContent = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        isClickable = false
+                        isFocusable = false
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    }
+                    val miniEmoji = ImageView(this).apply {
+                        setImageResource(R.drawable.ic_emoji)
+                        setColorFilter(effectiveTextColor)
+                        alpha = 0.88f
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        contentDescription = "Hold for emojis"
+                        isClickable = false
+                        isFocusable = false
+                        layoutParams = LinearLayout.LayoutParams(dp(11.5f), dp(11.5f)).apply {
+                            bottomMargin = dp(1)
+                        }
+                    }
+                    val symText = TextView(this).apply {
+                        text = "?123"
+                        setTextColor(effectiveTextColor)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, (13.5f * fontScale).coerceIn(11f, 17f))
+                        typeface = Typeface.DEFAULT_BOLD
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        includeFontPadding = false
+                        isClickable = false
+                        isFocusable = false
+                    }
+                    symContent.addView(miniEmoji)
+                    symContent.addView(symText)
+                    keyFrame.addView(symContent)
                 } else {
-                    val displayLabel = when (key) {
-                        "SPACE" -> resolveSpaceLabel(panelMode)
-                        else -> if (panelMode == Mode.ENGLISH && panelShift) key.uppercase() else key
-                    }
+                    val displayLabel = resolveKeyDisplayLabel(key, panelMode, panelShift)
                     val baseTextSizeSp = when (key) {
                         "SPACE" -> 14.5f
                         "?123", "ABC" -> 14.5f
@@ -1435,11 +1623,11 @@ class FmSinhalaImeService : InputMethodService() {
                     keyFrame.addView(mainText)
                 }
 
-                if (longPressHint != null) {
+                if (cornerHint != null) {
                     if (isHintSign) {
                         val hintDrawable = SinhalaGlyphRenderer.getSignDrawable(
                             context = this,
-                            sign = longPressHint,
+                            sign = cornerHint,
                             textSizePx = mainTextPx,
                             tintColor = effectiveHintColor
                         )
@@ -1454,7 +1642,7 @@ class FmSinhalaImeService : InputMethodService() {
                             val hintIcon = ImageView(this).apply {
                                 setImageDrawable(hintDrawable)
                                 scaleType = ImageView.ScaleType.FIT_CENTER
-                                contentDescription = longPressHint
+                                contentDescription = cornerHint
                                 isClickable = false
                                 isFocusable = false
                                 layoutParams = FrameLayout.LayoutParams(
@@ -1471,15 +1659,15 @@ class FmSinhalaImeService : InputMethodService() {
                             val hintIcon = ImageView(this).apply {
                                 setImageDrawable(hintDrawable)
                                 scaleType = ImageView.ScaleType.FIT_CENTER
-                                contentDescription = longPressHint
+                                contentDescription = cornerHint
                                 isClickable = false
                                 isFocusable = false
                                 layoutParams = FrameLayout.LayoutParams(
-                                    dp(11),
-                                    dp(11),
+                                    dp(13),
+                                    dp(13),
                                     Gravity.TOP or Gravity.END
                                 ).apply {
-                                    topMargin = dp(3)
+                                    topMargin = dp(2)
                                     marginEnd = dp(3)
                                 }
                             }
@@ -1487,7 +1675,7 @@ class FmSinhalaImeService : InputMethodService() {
                         }
                     } else {
                         val hintText = TextView(this).apply {
-                            text = longPressHint
+                            text = cornerHint
                             setTextColor(effectiveHintColor)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                             gravity = Gravity.TOP or Gravity.END
@@ -1590,6 +1778,49 @@ class FmSinhalaImeService : InputMethodService() {
                         cancelPendingLongPress()
                         if (!longPressTriggered) {
                             onKeyPress("LANG")
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        v.isPressed = false
+                        cancelPendingLongPress()
+                        true
+                    }
+                    else -> false
+                }
+            }
+            return
+        }
+
+        if (key == "?123") {
+            var longPressTriggered = false
+            view.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        cancelPendingLongPress()
+                        stopVoiceIfActive()
+                        v.drawableHotspotChanged(event.x, event.y)
+                        v.isPressed = true
+                        longPressTriggered = false
+                        val r = Runnable {
+                            longPressTriggered = true
+                            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            composer.reset()
+                            shiftTapCount = 0
+                            isEmojiView = true
+                            isGifView = false
+                            isClipboardView = false
+                            syncUiVisibility()
+                        }
+                        activeLongPressRunnable = r
+                        uiHandler.postDelayed(r, LONG_PRESS_TIMEOUT_MS)
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        v.isPressed = false
+                        cancelPendingLongPress()
+                        if (!longPressTriggered) {
+                            onKeyPress("?123")
                         }
                         true
                     }
@@ -1728,6 +1959,39 @@ class FmSinhalaImeService : InputMethodService() {
         bodyContainer.addView(panel)
     }
 
+    private fun showOrRebuildGifPanel() {
+        gifPanelView?.let { bodyContainer.removeView(it) }
+        val panel = GifPanelHelper.buildGifPanel(
+            context = this,
+            selectedCategoryIndex = selectedGifCategoryIndex,
+            accentColor = themeSpec.accentColor,
+            cardColor = panelCardColor(),
+            buttonColor = panelButtonColor(),
+            textColor = panelTextColor(),
+            subTextColor = panelSubTextColor(),
+            isDarkText = themeSpec.isDarkText,
+            bottomBar = buildSecondaryPanelBottomBar {
+                isGifView = false
+                syncUiVisibility()
+            },
+            onSelectCategory = { idx ->
+                selectedGifCategoryIndex = idx
+                showOrRebuildGifPanel()
+            },
+            onSwitchToEmoji = {
+                isGifView = false
+                isEmojiView = true
+                syncUiVisibility()
+            },
+            onGifSelected = { item ->
+                composer.reset()
+                currentInputConnection?.commitText(item.insertText, 1)
+            }
+        )
+        gifPanelView = panel
+        bodyContainer.addView(panel)
+    }
+
     private fun buildEmojiPanel(): LinearLayout {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1741,14 +2005,141 @@ class FmSinhalaImeService : InputMethodService() {
         val safeIndex = selectedEmojiCategoryIndex.coerceIn(0, categories.lastIndex)
         val activeCategory = categories[safeIndex]
 
+        // Switcher & Search Filter Bar
+        val switcherRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(36)
+            ).apply {
+                bottomMargin = dp(5)
+            }
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(6).toFloat()
+                setColor(panelCardColor())
+            }
+        }
+
+        val emojiActivePill = TextView(this).apply {
+            text = "😀 Emoji"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(28)
+            ).apply {
+                marginEnd = dp(4)
+            }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(6).toFloat()
+                setColor(themeSpec.accentColor)
+            }
+        }
+        switcherRow.addView(emojiActivePill)
+
+        val gifSwitchBtn = Button(this).apply {
+            text = "GIF"
+            isAllCaps = false
+            setTextColor(panelTextColor())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), 0, dp(10), 0)
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            stateListAnimator = null
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(28)
+            ).apply {
+                marginEnd = dp(6)
+            }
+            background = RippleDrawable(
+                ColorStateList.valueOf(Color.parseColor("#40FFFFFF")),
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(6).toFloat()
+                    setColor(panelButtonColor())
+                },
+                null
+            )
+            setOnClickListener {
+                isEmojiView = false
+                isGifView = true
+                syncUiVisibility()
+            }
+        }
+        switcherRow.addView(gifSwitchBtn)
+
+        val searchScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                1f
+            )
+        }
+        val filterChipsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val quickFilters = listOf("", "happy", "love", "hand", "nature", "food", "party", "සතුට")
+        for (keyword in quickFilters) {
+            val isActive = emojiFilterKeyword == keyword
+            val chipLabel = if (keyword.isEmpty()) "All" else keyword.replaceFirstChar { it.uppercase() }
+            val chip = Button(this).apply {
+                text = if (keyword.isEmpty()) "🔍 All" else chipLabel
+                isAllCaps = false
+                setTextColor(if (isActive) Color.WHITE else panelTextColor())
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setPadding(dp(8), 0, dp(8), 0)
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = 0
+                minimumHeight = 0
+                stateListAnimator = null
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(26)
+                ).apply {
+                    marginEnd = dp(4)
+                }
+                background = RippleDrawable(
+                    ColorStateList.valueOf(Color.parseColor("#40FFFFFF")),
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(13).toFloat()
+                        setColor(if (isActive) themeSpec.accentColor else panelButtonColor())
+                    },
+                    null
+                )
+                setOnClickListener {
+                    emojiFilterKeyword = keyword
+                    showOrRebuildEmojiPanel()
+                }
+            }
+            filterChipsRow.addView(chip)
+        }
+        searchScroll.addView(filterChipsRow)
+        switcherRow.addView(searchScroll)
+        panel.addView(switcherRow)
+
         val loadedBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(38)
+                dp(36)
             ).apply {
-                bottomMargin = dp(6)
+                bottomMargin = dp(5)
             }
             setPadding(dp(6), dp(2), dp(6), dp(2))
             background = GradientDrawable().apply {
@@ -1759,9 +2150,9 @@ class FmSinhalaImeService : InputMethodService() {
         }
 
         val loadedLabel = TextView(this).apply {
-            text = "Loaded"
+            text = "Recent"
             setTextColor(panelSubTextColor())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, dp(8), 0)
         }
@@ -1866,6 +2257,7 @@ class FmSinhalaImeService : InputMethodService() {
                 )
                 setOnClickListener {
                     selectedEmojiCategoryIndex = index
+                    emojiFilterKeyword = ""
                     showOrRebuildEmojiPanel()
                 }
             }
@@ -1876,7 +2268,7 @@ class FmSinhalaImeService : InputMethodService() {
         val scrollView = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(146)
+                dp(120)
             ).apply {
                 bottomMargin = dp(6)
             }
@@ -1890,8 +2282,17 @@ class FmSinhalaImeService : InputMethodService() {
             )
         }
 
+        val displayedEmojis = if (emojiFilterKeyword.isNotBlank()) {
+            val q = emojiFilterKeyword.lowercase()
+            categories.filter { cat ->
+                cat.label.lowercase().contains(q) || cat.keywords.any { it.lowercase().contains(q) }
+            }.flatMap { it.emojis }.ifEmpty { activeCategory.emojis }
+        } else {
+            activeCategory.emojis
+        }
+
         val columns = 8
-        val emojiRows = activeCategory.emojis.chunked(columns)
+        val emojiRows = displayedEmojis.chunked(columns)
         for (emojiRow in emojiRows) {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -2493,7 +2894,7 @@ class FmSinhalaImeService : InputMethodService() {
 
     private fun refreshSuggestions() {
         val controller = suggestionController ?: return
-        if (isEmojiView || isClipboardView || currentMode == Mode.SYMBOLS) {
+        if (isEmojiView || isGifView || isClipboardView || currentMode == Mode.SYMBOLS) {
             controller.resetWordAndShowIcons()
             return
         }
@@ -2551,6 +2952,7 @@ class FmSinhalaImeService : InputMethodService() {
                 isShift = false
                 isCapsLock = false
                 currentMode = Mode.ENGLISH
+                lastLanguageMode = Mode.ENGLISH
                 hideSuggestions()
                 syncUiVisibility()
             }
@@ -2559,6 +2961,7 @@ class FmSinhalaImeService : InputMethodService() {
                 isShift = false
                 isCapsLock = false
                 currentMode = if (currentMode == Mode.SINHALA) Mode.ENGLISH else Mode.SINHALA
+                lastLanguageMode = currentMode
                 hideSuggestions()
                 syncUiVisibility()
             }
@@ -2616,11 +3019,7 @@ class FmSinhalaImeService : InputMethodService() {
             else -> {
                 if (currentMode != Mode.SINHALA) {
                     val uppercase = currentMode == Mode.ENGLISH && (isShift || isCapsLock)
-                    val out = when {
-                        currentMode == Mode.SYMBOLS && isFmMode && key == ":" -> "("
-                        uppercase -> key.uppercase()
-                        else -> key
-                    }
+                    val out = if (uppercase) key.uppercase() else key
                     ic.commitText(out, 1)
                     if (isShift && !isCapsLock && currentMode != Mode.SYMBOLS) {
                         isShift = false

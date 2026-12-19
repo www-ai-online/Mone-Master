@@ -90,7 +90,7 @@ object FmConverter {
         "රු" to "re", "රූ" to "rE", "රෙ" to "fr", "රේ" to "f¾", "රො" to "frd", "රෝ" to "frda",
         "රෞ" to "fr!", "ර්" to "¾", "රං" to "rx", "රඃ" to "r#",
         "ල" to ",", "ලා" to ",d", "ලැ" to ",e", "ලෑ" to ",E", "ලි" to ",s", "ලී" to ",S",
-        "ලු" to "Æ", "ලූ" to "¨", "ලෙ" to "f,", "ලේ" to "f,a", "ලො" to "f,d", "ලෝ" to "f,da",
+        "ලු" to "¨", "ලූ" to "Æ", "ලෙ" to "f,", "ලේ" to "f,a", "ලො" to "f,d", "ලෝ" to "f,da",
         "ලෞ" to "f,!", "ල්" to ",a", "ලං" to ",x", "ලඃ" to ",#",
         "ව" to "j", "වා" to "jd", "වැ" to "je", "වෑ" to "jE", "වි" to "ú", "වී" to "ù",
         "වු" to "jq", "වූ" to "jQ", "වෙ" to "fj", "වේ" to "fõ", "වො" to "fjd", "වෝ" to "fjda",
@@ -115,6 +115,7 @@ object FmConverter {
         "ෘ" to "D", "ෲ" to "DD", "ෙ" to "f", "ේ" to "fa", "ෛ" to "ff",
         "ො" to "fd", "ෝ" to "fda", "ෞ" to "f!", "ඃ" to "#",
         "ෟ" to "!", "ං" to "x", "ංඃ" to "x#", "්‍ර" to "%", "්‍ය" to "H",
+        "ද\u0DCA\u200Dර" to "ø",
         ":" to "("
     )
 
@@ -142,15 +143,20 @@ object FmConverter {
     }
 
     private fun expandKombuWithMedial(consonant: String, medialToken: String, vowelSign: String): String {
-        val baseFm = FM_KEY_MAP[consonant] ?: consonant
+        val cluster = if (consonant == "ද" && medialToken == "%") {
+            "ø"
+        } else {
+            val baseFm = FM_KEY_MAP[consonant] ?: consonant
+            "$baseFm$medialToken"
+        }
         return when (vowelSign) {
-            "\u0DD9" -> "f$baseFm$medialToken"
-            "\u0DDA" -> "f$baseFm${medialToken}a"
-            "\u0DDB" -> "ff$baseFm$medialToken"
-            "\u0DDC" -> "f$baseFm${medialToken}d"
-            "\u0DDD" -> "f$baseFm${medialToken}da"
-            "\u0DDE" -> "f$baseFm$medialToken!"
-            else -> "$baseFm$medialToken"
+            "\u0DD9" -> "f$cluster"
+            "\u0DDA" -> "f${cluster}a"
+            "\u0DDB" -> "ff$cluster"
+            "\u0DDC" -> "f${cluster}d"
+            "\u0DDD" -> "f${cluster}da"
+            "\u0DDE" -> "f$cluster!"
+            else -> cluster
         }
     }
 
@@ -177,6 +183,13 @@ object FmConverter {
         map["laI"] = "ක්ෂ"
         map["f*a"] = "ෆේ"
         map["f*"] = "ෆෙ"
+        map["ø"] = "ද\u0DCA\u200Dර"
+        map["fø"] = "ද\u0DCA\u200Dරෙ"
+        map["føa"] = "ද\u0DCA\u200Dරේ"
+        map["fød"] = "ද\u0DCA\u200Dරො"
+        map["føda"] = "ද\u0DCA\u200Dරෝ"
+        map["fø!"] = "ද\u0DCA\u200Dරෞ"
+        map["ffø"] = "ද\u0DCA\u200Dරෛ"
         map["("] = ":"
         for ((uni, fm) in FM_KEY_MAP) {
             if (!map.containsKey(fm)) {
@@ -332,7 +345,8 @@ object FmConverter {
             s = YANSA_KOMBU_REGEX.replace(s) { m ->
                 expandKombuWithMedial(m.groupValues[1], "H", m.groupValues[2])
             }
-            s = s.replace(RAKAR_REGEX, "$1%")
+            s = s.replace("ද\u0DCA\u200Dර", "ø")
+                .replace(RAKAR_REGEX, "$1%")
                 .replace(YANSAYA_REGEX, "$1H")
                 .replace("\u0DCA\u200Dර", "%")
                 .replace("\u0DCA\u200Dය", "H")

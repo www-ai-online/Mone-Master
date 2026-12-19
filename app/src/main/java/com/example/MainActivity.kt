@@ -933,7 +933,7 @@ private fun KeyMapSection(
                                     else -> "සිංහල (FM)"
                                 }
                                 "ENTER" -> "↵"
-                                "LANG" -> if (previewMode == PreviewKeyboardMode.ENGLISH) "සිං" else "En"
+                                "LANG" -> if (previewMode == PreviewKeyboardMode.ENGLISH) "En" else "සිං"
                                 else -> key
                             }
 

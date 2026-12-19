@@ -132,4 +132,25 @@ class FmConverterTest {
         assertEquals("ගු", FmConverter.fmToUnicode(".="))
         assertEquals("තු", FmConverter.fmToUnicode(";="))
     }
+
+    @Test
+    fun convertsLuLuuAndDraCorrectly() {
+        // ලු <-> ¨ and ලූ <-> Æ
+        assertEquals("¨", FmConverter.convertUniToFm("ලු"))
+        assertEquals("Æ", FmConverter.convertUniToFm("ලූ"))
+        assertEquals("ලු", FmConverter.fmToUnicode("¨"))
+        assertEquals("ලූ", FmConverter.fmToUnicode("Æ"))
+
+        // ද්‍ර <-> ø and kombuwa derivatives
+        assertEquals("ø", FmConverter.convertUniToFm("ද\u0DCA\u200Dර"))
+        assertEquals("ද\u0DCA\u200Dර", FmConverter.fmToUnicode("ø"))
+        assertEquals("fø", FmConverter.convertUniToFm("ද\u0DCA\u200Dරෙ"))
+        assertEquals("ද\u0DCA\u200Dරෙ", FmConverter.fmToUnicode("fø"))
+        assertEquals("føa", FmConverter.convertUniToFm("ද\u0DCA\u200Dරේ"))
+        assertEquals("ද\u0DCA\u200Dරේ", FmConverter.fmToUnicode("føa"))
+        assertEquals("fød", FmConverter.convertUniToFm("ද\u0DCA\u200Dරො"))
+        assertEquals("ද\u0DCA\u200Dරො", FmConverter.fmToUnicode("fød"))
+        assertEquals("føda", FmConverter.convertUniToFm("ද\u0DCA\u200Dරෝ"))
+        assertEquals("ද\u0DCA\u200Dරෝ", FmConverter.fmToUnicode("føda"))
+    }
 }

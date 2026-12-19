@@ -5,7 +5,8 @@ import com.example.R
 data class EmojiCategory(
     val icon: String,
     val label: String,
-    val emojis: List<String>
+    val emojis: List<String>,
+    val keywords: List<String> = emptyList()
 )
 
 object FmKeyboardLayouts {
@@ -28,14 +29,12 @@ object FmKeyboardLayouts {
 
     val symbolRows: List<List<String>> = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-        listOf("@", "#", "$", "_", "&", "-", "+", "(", ")", "/"),
-        listOf("*", "\"", "'", ":", ";", "!", "?", "%", "=", "~"),
-        listOf("SHIFT", "<", ">", "{", "}", "[", "]", "|", "BACK"),
+        listOf("@", "#", "$", "%", "&", "*", "-", "=", "(", ")"),
+        listOf("SHIFT", "!", "\"", "'", ":", ";", "/", "?", "BACK"),
         listOf("ABC", "LANG", ",", "SPACE", ".", "ENTER")
     )
 
     val symbolShiftRows: List<List<String>> = listOf(
-        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("~", "±", "×", "÷", "•", "°", "`", "´", "{", "}"),
         listOf("©", "£", "€", "^", "®", "¥", "_", "+", "[", "]"),
         listOf("SHIFT", "¡", "<", ">", "¢", "|", "\\", "¿", "BACK"),
@@ -68,6 +67,57 @@ object FmKeyboardLayouts {
 
     val SINHALA_SHIFT_LONG_PRESS_MAP: Map<String, String> = mapOf(
         "ෟ" to "ඃ"
+    )
+
+    // Exact FM Abhaya character shown/typed when pressing each standard symbol key in FM mode
+    val FM_SYMBOL_OUTPUT_HINTS: Map<String, String> = mapOf(
+        // Primary symbol row keys
+        "@" to "@",
+        "#" to "ඃ",
+        "$" to "/",
+        "%" to "්‍ර",
+        "&" to ")",
+        "*" to "ෆ",
+        "-" to "-",
+        "=" to "ු",
+        "(" to ":",
+        ")" to ")",
+        "!" to "ෟ",
+        "\"" to ",",
+        "'" to ".",
+        ":" to "ථ",
+        ";" to "ත",
+        "/" to "රැ",
+        "?" to "රෑ",
+        "," to ",",
+        // Secondary (shifted) symbol row keys
+        "~" to "ඬ",
+        "±" to "±",
+        "×" to "×",
+        "÷" to "ඳු",
+        "•" to "•",
+        "°" to "°",
+        "`" to "`",
+        "´" to "ඕ",
+        "{" to "ඥ",
+        "}" to "}",
+        "©" to "©",
+        "£" to "ඳී",
+        "€" to "€",
+        "^" to "(",
+        "®" to "®",
+        "¥" to "දූ",
+        "_" to "_",
+        "+" to "ූ",
+        "[" to "ඤ",
+        "]" to "]",
+        "¡" to "¡",
+        "<" to "ළ",
+        ">" to "ඝ",
+        "¢" to "ඳි",
+        "|" to "ඳ",
+        "\\" to "\\",
+        "¿" to "ළු"
     )
 
     // Vector glyphs without Unicode dotted circles (◌) for standalone signs & hints
@@ -106,7 +156,8 @@ object FmKeyboardLayouts {
                 "😑", "😬", "🫠", "🙄", "😯", "😦", "😧", "😮",
                 "😲", "🥱", "😴", "🤤", "😪", "😵", "🫥", "🤐",
                 "🥴", "🤢", "🤮", "🤧", "😷", "🤒", "🤕", "🤑"
-            )
+            ),
+            keywords = listOf("smile", "happy", "laugh", "lol", "cry", "sad", "angry", "cool", "love", "sleep", "face", "සතුට", "සිනහ", "දුක", "තරහ")
         ),
         EmojiCategory(
             icon = "👍",
@@ -118,7 +169,8 @@ object FmKeyboardLayouts {
                 "🤘", "🤙", "👈", "👉", "👆", "👇", "☝️", "🫵",
                 "👋", "🤚", "🖐️", "✋", "🖖", "🫡", "👀", "👁️",
                 "🫂", "🙋", "🙇", "🤷", "🤦", "💃", "🕺", "🏃"
-            )
+            ),
+            keywords = listOf("hand", "ok", "yes", "no", "clap", "pray", "wave", "hi", "bye", "thanks", "dance", "run", "හරි", "ස්තූතියි", "ආයුබෝවන්")
         ),
         EmojiCategory(
             icon = "❤️",
@@ -129,7 +181,8 @@ object FmKeyboardLayouts {
                 "💕", "💞", "💓", "💗", "💖", "💘", "💝", "💟",
                 "💋", "💌", "💐", "🌹", "🥀", "🌺", "🌸", "🌼",
                 "✨", "🌟", "⭐", "💫", "🔥", "💥", "💯", "🎉"
-            )
+            ),
+            keywords = listOf("heart", "love", "kiss", "flower", "rose", "star", "fire", "sparkle", "party", "ආදර", "මල්", "හදවත")
         ),
         EmojiCategory(
             icon = "🌿",
@@ -140,7 +193,8 @@ object FmKeyboardLayouts {
                 "⛈️", "🌩️", "🌈", "❄️", "💧", "🌊", "🌙", "🌏",
                 "🐶", "🐱", "🐭", "🐰", "🦊", "🐻", "🐼", "🦁",
                 "🐘", "🦚", "🦜", "🕊️", "🦋", "🐝", "🐞", "🐢"
-            )
+            ),
+            keywords = listOf("nature", "animal", "dog", "cat", "lion", "elephant", "sun", "rain", "moon", "tree", "leaf", "bird", "සත්තු", "වැස්ස", "හිරු")
         ),
         EmojiCategory(
             icon = "🍔",
@@ -151,7 +205,8 @@ object FmKeyboardLayouts {
                 "🥪", "🌮", "🍜", "🍝", "🍛", "🍚", "🍱", "🍤",
                 "🍰", "🎂", "🧁", "🍩", "🍪", "🍫", "🍬", "🍨",
                 "☕", "🍵", "🧋", "🥤", "🧃", "🥛", "🍻", "🥂"
-            )
+            ),
+            keywords = listOf("food", "eat", "drink", "rice", "curry", "tea", "coffee", "cake", "pizza", "burger", "fruit", "mango", "කෑම", "තේ", "බත්")
         ),
         EmojiCategory(
             icon = "🎉",
@@ -163,7 +218,8 @@ object FmKeyboardLayouts {
                 "📍", "📎", "🔔", "🔒", "🔑", "💡", "⚡", "🚗",
                 "🚌", "✈️", "🚀", "🏠", "🏫", "🏥", "🇱🇰", "✅",
                 "❌", "⭕", "❗", "❓", "➕", "➖", "⚠️", "♻️"
-            )
+            ),
+            keywords = listOf("party", "gift", "sport", "cricket", "music", "phone", "book", "car", "travel", "flag", "sri lanka", "check", "ක්‍රිකට්", "ලංකාව", "ගීත")
         )
     )
 }

@@ -120,4 +120,39 @@ class SinhalaComposerTest {
         apply(replayAction)
         assertEquals("ක්‍ර", editor.toString())
     }
+
+    @Test
+    fun draLongPressProducesCleanDraInUnicodeAndFm() {
+        // Unicode mode: ද + tap(ු) -> දු, hold(්‍ර) -> ද්‍ර
+        val uniComposer = SinhalaComposer()
+        val uniEditor = StringBuilder()
+        fun applyUni(action: SinhalaComposer.CommitAction) {
+            val del = action.deleteBeforeCursor.coerceAtMost(uniEditor.length)
+            uniEditor.delete(uniEditor.length - del, uniEditor.length)
+            uniEditor.append(action.commitText)
+        }
+        applyUni(uniComposer.processKey("ද", isFmMode = false))
+        val uniSnap = uniComposer.snapshot()
+        val uniTap = uniComposer.processKey("ු", isFmMode = false)
+        applyUni(uniTap)
+        assertEquals("දු", uniEditor.toString())
+        applyUni(uniComposer.restoreAndApply(uniSnap, uniTap, "\u0DCA\u200Dර", isFmMode = false))
+        assertEquals("ද\u0DCA\u200Dර", uniEditor.toString())
+
+        // FM mode: ද + tap(ු) -> ÿ, hold(්‍ර) -> ø
+        val fmComposer = SinhalaComposer()
+        val fmEditor = StringBuilder()
+        fun applyFm(action: SinhalaComposer.CommitAction) {
+            val del = action.deleteBeforeCursor.coerceAtMost(fmEditor.length)
+            fmEditor.delete(fmEditor.length - del, fmEditor.length)
+            fmEditor.append(action.commitText)
+        }
+        applyFm(fmComposer.processKey("ද", isFmMode = true))
+        val fmSnap = fmComposer.snapshot()
+        val fmTap = fmComposer.processKey("ු", isFmMode = true)
+        applyFm(fmTap)
+        assertEquals("ÿ", fmEditor.toString())
+        applyFm(fmComposer.restoreAndApply(fmSnap, fmTap, "\u0DCA\u200Dර", isFmMode = true))
+        assertEquals("ø", fmEditor.toString())
+    }
 }
