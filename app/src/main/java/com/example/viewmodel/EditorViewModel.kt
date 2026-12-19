@@ -1496,8 +1496,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 is DocumentBlock.PageBreakBlock -> explicitBreaks++
                 is DocumentBlock.HorizontalRuleBlock, is DocumentBlock.ImageBlock -> Unit
-            }
                 else -> {}
+            }
         }
         val estimatedByWords = ((words / 350) + 1).coerceAtLeast(1)
         return DocumentStats(

@@ -54,7 +54,7 @@ object DocumentSerializer {
     }
 
     fun fromJson(raw: String): List<DocumentBlock> {
-        return runCatching {
+        return runCatching<List<DocumentBlock>> {
             val arr = JSONArray(raw)
             buildList {
                 for (i in 0 until arr.length()) {
