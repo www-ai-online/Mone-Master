@@ -46,6 +46,7 @@ object DocumentSerializer {
                 }
                 is DocumentBlock.HorizontalRule -> obj.put("kind", "hr")
                 is DocumentBlock.PageBreak -> obj.put("kind", "pageBreak")
+                else -> {}
             }
             arr.put(obj)
         }

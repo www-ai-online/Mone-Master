@@ -1284,6 +1284,6 @@ private val WordCobalt = androidx.compose.ui.graphics.Color(0xFF185ABD)
 private val FmIndigo = androidx.compose.ui.graphics.Color(0xFF3F51B5)
 private val FmIndigoContainer = androidx.compose.ui.graphics.Color(0xFFE8EAF6)
 private val FmIndigoBorder = androidx.compose.ui.graphics.Color(0xFFC5CAE9)
-private val insert_table = androidx.compose.material.icons.Icons.Rounded.TableChart
-private val horizontal_line = androidx.compose.material.icons.Icons.Rounded.HorizontalRule
-private val page_break = androidx.compose.material.icons.Icons.Rounded.InsertPageBreak
+
+private val com.example.model.FontOption.name: String get() = id
+private val com.example.model.FontOption.label: String get() = displayName
