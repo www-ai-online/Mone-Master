@@ -189,7 +189,7 @@ fun WordHeaderBar(
 
                         if (!isCompact) {
                             Text(
-                                text = stringResource(R.string.subtitle_brand),
+                                text = "Sinhala & FM Editor",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.78f),
                                 modifier = Modifier.padding(start = 2.dp, top = 2.dp),
@@ -268,7 +268,7 @@ fun WordHeaderBar(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.NoteAdd,
-                            contentDescription = stringResource(R.string.action_new),
+                            contentDescription = "New",
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -282,7 +282,7 @@ fun WordHeaderBar(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.FileUpload,
-                            contentDescription = stringResource(R.string.action_import),
+                            contentDescription = "Import",
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -308,13 +308,13 @@ fun WordHeaderBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Download,
-                                contentDescription = stringResource(R.string.action_export),
+                                contentDescription = "Export",
                                 modifier = Modifier.size(16.dp)
                             )
                             if (!isCompact) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = stringResource(R.string.action_export),
+                                    text = "Export",
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
@@ -332,7 +332,7 @@ fun WordHeaderBar(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        stringResource(R.string.export_docx),
+                                        "Export DOCX",
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 },
@@ -344,7 +344,7 @@ fun WordHeaderBar(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        stringResource(R.string.export_pdf),
+                                        "Export PDF",
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 },

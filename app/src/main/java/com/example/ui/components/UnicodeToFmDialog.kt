@@ -354,3 +354,6 @@ fun UnicodeToFmDialog(
         }
     }
 }
+
+private val PaperWhite = androidx.compose.ui.graphics.Color(0xFFFFFFFF)
+private val PaperInk = androidx.compose.ui.graphics.Color(0xFF1E293B)

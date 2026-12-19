@@ -435,7 +435,6 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     applyContentUpdate(state.content.copy(blocks = blocks), prev.id, TextRange(0), null)
                 }
             }
-                else -> {}
         }
     }
 
