@@ -37,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -93,6 +94,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.fmsinhalakeyboard.FmConverter
 import com.example.fmsinhalakeyboard.FmConverterDialog
 import com.example.fmsinhalakeyboard.FmKeyboardLayouts
+import com.example.fmsinhalakeyboard.LankaTypeInfoDialog
 import com.example.ui.theme.AmberWarn
 import com.example.ui.theme.EmeraldReady
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -219,7 +221,8 @@ fun FmSinhalaCompanionApp(
             ) {
                 HeroHeaderCard(
                     isReady = uiState.isKeyboardEnabled && uiState.isKeyboardSelected,
-                    onRefresh = { viewModel.refreshImeStatus(context) }
+                    onRefresh = { viewModel.refreshImeStatus(context) },
+                    onOpenInfo = { LankaTypeInfoDialog.show(context) }
                 )
 
                 AnimatedContent(
@@ -278,7 +281,8 @@ fun FmSinhalaCompanionApp(
 @Composable
 private fun HeroHeaderCard(
     isReady: Boolean,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onOpenInfo: () -> Unit
 ) {
     val gradient = Brush.linearGradient(
         colors = listOf(
@@ -305,7 +309,8 @@ private fun HeroHeaderCard(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         androidx.compose.foundation.Image(
                             painter = painterResource(id = R.drawable.ic_lanka_type_logo),
@@ -341,17 +346,31 @@ private fun HeroHeaderCard(
                         }
                     }
 
-                    IconButton(
-                        onClick = onRefresh,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("refresh_status_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = stringResource(R.string.refresh_status),
-                            tint = Color.White
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onOpenInfo,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("info_guide_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = "Info and Guide",
+                                tint = Color.White
+                            )
+                        }
+                        IconButton(
+                            onClick = onRefresh,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("refresh_status_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = stringResource(R.string.refresh_status),
+                                tint = Color.White
+                            )
+                        }
                     }
                 }
 
@@ -564,7 +583,7 @@ private fun ConverterSection(
     onCopied: (String) -> Unit
 ) {
     val clipboardManager = LocalClipboardManager.current
-    val fmFontFamily = remember { FontFamily(Font(R.font.fm_bindu)) }
+    val fmFontFamily = remember { FontFamily(Font(R.font.abhaya_libre)) }
     val isUniToFm = direction == FmConverter.Direction.UNICODE_TO_FM
     val copiedMessage = if (isUniToFm) {
         stringResource(R.string.copied_feedback)
@@ -734,9 +753,12 @@ private fun ConverterSection(
                         .padding(14.dp)
                 ) {
                     Text(
-                        text = fmOutput.ifEmpty { stringResource(R.string.converter_empty_output) },
-                        fontFamily = if (isUniToFm) fmFontFamily else FontFamily.Default,
-                        fontSize = if (isUniToFm) 18.sp else 16.sp,
+                        text = when {
+                            isUniToFm -> unicodeInput.ifEmpty { stringResource(R.string.converter_empty_output) }
+                            else -> fmOutput.ifEmpty { stringResource(R.string.converter_empty_output) }
+                        },
+                        fontFamily = fmFontFamily,
+                        fontSize = if (isUniToFm) 21.sp else 18.sp,
                         color = if (fmOutput.isEmpty()) {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         } else {

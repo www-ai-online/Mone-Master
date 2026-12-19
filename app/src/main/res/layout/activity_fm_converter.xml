@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/converterRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -7,12 +8,15 @@
 
     <!-- Header Toolbar -->
     <LinearLayout
+        android:id="@+id/converterHeader"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:background="#1E293B"
-        android:paddingHorizontal="12dp">
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp">
 
         <Button
             android:id="@+id/btnBack"
@@ -135,12 +139,25 @@
                 android:hint="Converted output will appear here..."
                 android:textColor="#FFFFFF"
                 android:textColorHint="#94A3B8"
-                android:inputType="textMultiLine"
+                android:textSize="22sp"
+                android:inputType="textMultiLine|textNoSuggestions"
                 android:focusable="true"
                 android:clickable="true"
                 android:padding="12dp"
                 android:background="#1A222D"
-                android:layout_marginBottom="16dp" />
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tvRawAsciiPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#94A3B8"
+                android:textSize="12sp"
+                android:fontFamily="monospace"
+                android:paddingHorizontal="4dp"
+                android:layout_marginBottom="14dp"
+                android:textIsSelectable="true"
+                android:visibility="gone" />
 
             <!-- Action Buttons -->
             <LinearLayout

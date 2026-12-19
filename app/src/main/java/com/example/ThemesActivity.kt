@@ -310,11 +310,15 @@ fun ThemesScreen(
                         onSpacingChange = { nextSpacing ->
                             updateAndPersist(applied.copy(keySpacingDp = nextSpacing))
                         },
+                        onTextSizeChange = { nextTextScale ->
+                            updateAndPersist(applied.copy(keyTextSizeScale = nextTextScale))
+                        },
                         onResetDefault = {
                             updateAndPersist(
                                 applied.copy(
                                     keySizeScale = AppliedKeyboardTheme.DEFAULT_KEY_SIZE_SCALE,
-                                    keySpacingDp = AppliedKeyboardTheme.DEFAULT_KEY_SPACING_DP
+                                    keySpacingDp = AppliedKeyboardTheme.DEFAULT_KEY_SPACING_DP,
+                                    keyTextSizeScale = AppliedKeyboardTheme.DEFAULT_KEY_TEXT_SIZE_SCALE
                                 )
                             )
                         }
@@ -529,9 +533,11 @@ private fun KeySizeAndSpacingCard(
     applied: AppliedKeyboardTheme,
     onSizeChange: (Float) -> Unit,
     onSpacingChange: (Float) -> Unit,
+    onTextSizeChange: (Float) -> Unit,
     onResetDefault: () -> Unit
 ) {
     val sizePercent = (applied.keySizeScale * 100f).roundToInt()
+    val textSizePercent = (applied.keyTextSizeScale * 100f).roundToInt()
     val spacingRounded = (applied.keySpacingDp * 10f).roundToInt() / 10f
 
     Card(
@@ -640,6 +646,34 @@ private fun KeySizeAndSpacingCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("key_spacing_slider")
+                )
+            }
+
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Key Letter Size",
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = if (textSizePercent == 100) "100% (Default)" else "$textSizePercent%",
+                        color = Color(0xFF60A5FA),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Slider(
+                    value = applied.keyTextSizeScale,
+                    onValueChange = onTextSizeChange,
+                    valueRange = AppliedKeyboardTheme.MIN_KEY_TEXT_SIZE_SCALE..AppliedKeyboardTheme.MAX_KEY_TEXT_SIZE_SCALE,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("key_text_size_slider")
                 )
             }
         }
@@ -1662,6 +1696,7 @@ private fun LiveKeyboardPreview(
                             applied = applied,
                             isSpecial = isSpecial,
                             isEnter = false,
+                            isBorderless = isSpecial,
                             shape = keyShape,
                             textColor = textColor,
                             hintColor = hintColor,
@@ -1673,21 +1708,28 @@ private fun LiveKeyboardPreview(
                 }
             }
 
-            // Bottom row with Dynamic Spacebar Label
+            // Bottom row with Helakuru-style borderless actions, globe icon, neutral Enter, and clear gap after '.'
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(previewSpacing)
+                horizontalArrangement = Arrangement.spacedBy(previewSpacing),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 val spaceLabel = if (isSinhala) "සිංහල (FM)" else "English"
                 val bottomItems = listOf(
-                    Triple("?123", 1.35f, true to false),
-                    Triple(if (isSinhala) "En" else "සිං", 1.2f, true to false),
-                    Triple(",", 0.9f, false to false),
-                    Triple(spaceLabel, 4.2f, false to false),
-                    Triple(".", 0.9f, false to false),
-                    Triple("↵", 1.35f, true to true)
+                    Triple("?123", 1.25f, true to false),
+                    Triple("GLOBE", 1.15f, true to false),
+                    Triple(",", 0.95f, false to false),
+                    Triple(spaceLabel, 4.1f, false to false),
+                    Triple(".", 0.95f, false to false),
+                    Triple("ENTER", 1.35f, true to true)
                 )
                 bottomItems.forEach { (label, w, flags) ->
+                    val isBorderless = label != spaceLabel
+                    val extraPadding = when (label) {
+                        "ENTER" -> Modifier.padding(start = 5.dp)
+                        "." -> Modifier.padding(end = 3.dp)
+                        else -> Modifier
+                    }
                     PreviewKeyCell(
                         label = label,
                         topHint = null,
@@ -1695,11 +1737,13 @@ private fun LiveKeyboardPreview(
                         applied = applied,
                         isSpecial = flags.first,
                         isEnter = flags.second,
+                        isBorderless = isBorderless,
                         shape = keyShape,
-                        textColor = if (flags.second) Color.White else textColor,
+                        textColor = textColor,
                         hintColor = hintColor,
                         modifier = Modifier
                             .weight(w)
+                            .then(extraPadding)
                             .height(previewKeyHeight)
                     )
                 }
@@ -1716,31 +1760,37 @@ private fun PreviewKeyCell(
     applied: AppliedKeyboardTheme,
     isSpecial: Boolean,
     isEnter: Boolean,
+    isBorderless: Boolean,
     shape: RoundedCornerShape,
     textColor: Color,
     hintColor: Color,
     modifier: Modifier = Modifier
 ) {
     val bgColor = when {
-        isEnter -> Color(spec.accentColor)
+        isBorderless -> Color.Transparent
         !applied.borderEnabled -> Color.Transparent
         applied.borderShape.isOutlineEmphasis -> {
             if (spec.isDarkText) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.45f)
         }
-        isSpecial -> Color(spec.specialKeyColor)
+        isSpecial || isEnter -> Color(spec.specialKeyColor)
         else -> Color(spec.keyColor)
     }
-    val hasBorder = applied.borderEnabled && (spec.category == ThemeCategory.BORDER || applied.borderShape.isOutlineEmphasis || applied.borderEnabled)
+    val hasBorder = !isBorderless && applied.borderEnabled
     val borderStrokeWidth = when {
-        !applied.borderEnabled -> 0.dp
+        isBorderless || !applied.borderEnabled -> 0.dp
         spec.category == ThemeCategory.BORDER || applied.borderShape.isOutlineEmphasis -> 1.3.dp
         else -> 0.8.dp
     }
     val borderStrokeColor = when {
-        !applied.borderEnabled -> Color.Transparent
+        isBorderless || !applied.borderEnabled -> Color.Transparent
         spec.category == ThemeCategory.BORDER || applied.borderShape.isOutlineEmphasis -> Color(spec.defaultBorderColor)
         else -> Color(spec.defaultBorderColor).copy(alpha = 0.28f)
     }
+
+    val textScale = applied.keyTextSizeScale.coerceIn(
+        AppliedKeyboardTheme.MIN_KEY_TEXT_SIZE_SCALE,
+        AppliedKeyboardTheme.MAX_KEY_TEXT_SIZE_SCALE
+    )
 
     Box(
         modifier = modifier
@@ -1755,13 +1805,40 @@ private fun PreviewKeyCell(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            color = textColor,
-            fontSize = if (label.length > 3) 10.sp else 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        when (label) {
+            "↑" -> Icon(
+                painter = painterResource(id = R.drawable.ic_shift_normal),
+                contentDescription = "Shift",
+                tint = textColor,
+                modifier = Modifier.size(16.dp)
+            )
+            "⌫" -> Icon(
+                painter = painterResource(id = R.drawable.ic_backspace),
+                contentDescription = "Backspace",
+                tint = textColor,
+                modifier = Modifier.size(15.dp)
+            )
+            "GLOBE" -> Icon(
+                painter = painterResource(id = R.drawable.ic_globe),
+                contentDescription = "Language",
+                tint = textColor,
+                modifier = Modifier.size(16.dp)
+            )
+            "ENTER" -> Icon(
+                painter = painterResource(id = R.drawable.ic_action_enter),
+                contentDescription = "Enter",
+                tint = textColor,
+                modifier = Modifier.size(16.dp)
+            )
+            else -> Text(
+                text = label,
+                color = textColor,
+                fontSize = (if (label.length > 3) 9.5f else if (label == "," || label == ".") 14f else 12.5f).times(textScale).sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (topHint != null) {
             Text(
                 text = topHint,

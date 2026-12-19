@@ -54,6 +54,17 @@
             android:src="@drawable/ic_settings" />
 
         <ImageButton
+            android:id="@+id/btnTopInfo"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="2dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Info and Guide"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_info" />
+
+        <ImageButton
             android:id="@+id/btnTopModeToggle"
             android:layout_width="36dp"
             android:layout_height="36dp"

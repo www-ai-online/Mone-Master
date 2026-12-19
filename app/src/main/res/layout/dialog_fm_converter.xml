@@ -53,7 +53,18 @@
         android:gravity="top|start"
         android:padding="10dp"
         android:textIsSelectable="true"
-        android:textSize="18sp" />
+        android:textSize="20sp" />
+
+    <TextView
+        android:id="@+id/tvConverterRawAscii"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:fontFamily="monospace"
+        android:textColor="#94A3B8"
+        android:textSize="11sp"
+        android:textIsSelectable="true"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="match_parent"
