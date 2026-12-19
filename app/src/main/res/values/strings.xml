@@ -36,4 +36,18 @@
     <string name="mode_symbols">Symbols</string>
     <string name="mode_english">English</string>
     <string name="refresh_status">Refresh status</string>
+    <string name="subtitle_brand">Sinhala &amp; FM Editor</string>
+    <string name="action_new">New</string>
+    <string name="action_import">Import</string>
+    <string name="action_export">Export</string>
+    <string name="export_docx">Export DOCX</string>
+    <string name="export_pdf">Export PDF</string>
+    <string name="export_html">Export HTML</string>
+    <string name="export_txt">Export TXT</string>
+    <string name="status_saved">Saved</string>
+    <string name="status_saving">Saving...</string>
+    <string name="fm_fonts">FM Fonts</string>
+    <string name="insert_table">Insert Table</string>
+    <string name="horizontal_line">Horizontal Line</string>
+    <string name="page_break">Page Break</string>
 </resources>
