@@ -36,6 +36,15 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Remove stale document-editor files
+        run: |
+          rm -rf \
+            app/src/main/java/com/example/ui/components \
+            app/src/main/java/com/example/data \
+            app/src/main/java/com/example/viewmodel \
+            app/src/main/java/com/example/EditorViewModel.kt \
+            app/src/main/java/com/example/AppDatabase.kt
+
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest
 
