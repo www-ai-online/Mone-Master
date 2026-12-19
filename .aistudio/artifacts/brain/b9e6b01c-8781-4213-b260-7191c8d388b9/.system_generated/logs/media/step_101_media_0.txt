@@ -1,0 +1,1173 @@
+```react
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  FileText, Save, Download, Upload, Printer, Undo2, Redo2,
+  Bold, Italic, Underline, Strikethrough, AlignLeft, AlignCenter,
+  AlignRight, AlignJustify, List, ListOrdered, Table as TableIcon,
+  Minus, SeparatorHorizontal, Type, Highlighter, Palette,
+  Plus, Trash2, CheckCircle2, AlertCircle, X, FilePlus,
+  Sparkles, Maximize2, Minimize2, ChevronDown, Settings,
+  BookOpen, Layout, Columns, FileCode, FileDown
+} from 'lucide-react';
+
+// ==========================================
+// 1. IndexedDB Helper for Custom FM Fonts
+// ==========================================
+const DB_NAME = 'DocuCraftFontsDB';
+const STORE_NAME = 'fonts';
+
+const initFontDB = () => {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+};
+
+const saveFontToDB = async (fontObj) => {
+  const db = await initFontDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    store.put(fontObj);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+};
+
+const getAllFontsFromDB = async () => {
+  const db = await initFontDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+};
+
+const deleteFontFromDB = async (id) => {
+  const db = await initFontDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    store.delete(id);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+};
+
+// Built-in standard web fonts
+const DEFAULT_FONTS = [
+  { name: 'Inter', label: 'Inter (Default)' },
+  { name: 'Arial', label: 'Arial' },
+  { name: 'Times New Roman', label: 'Times New Roman' },
+  { name: 'Georgia', label: 'Georgia' },
+  { name: 'Courier New', label: 'Courier New' },
+  { name: 'Verdana', label: 'Verdana' },
+  { name: 'Trebuchet MS', label: 'Trebuchet MS' },
+  { name: 'Iskoola Pota', label: 'Iskoola Pota (Sinhala Unicode)' },
+  { name: 'Noto Sans Sinhala', label: 'Noto Sans Sinhala' },
+];
+
+const FONT_SIZES = ['1', '2', '3', '4', '5', '6', '7'];
+const FONT_SIZE_LABELS = {
+  '1': '10pt',
+  '2': '13pt',
+  '3': '16pt',
+  '4': '18pt',
+  '5': '24pt',
+  '6': '32pt',
+  '7': '48pt',
+};
+
+const LINE_SPACINGS = [
+  { label: '1.0', value: '1.0' },
+  { label: '1.15', value: '1.15' },
+  { label: '1.5', value: '1.5' },
+  { label: '2.0', value: '2.0' },
+  { label: '2.5', value: '2.5' },
+];
+
+// ==========================================
+// 2. Main Application Component
+// ==========================================
+export default function App() {
+  // Document State
+  const [docTitle, setDocTitle] = useState('Untitled Document');
+  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'insert' | 'layout'
+  const [pageSize, setPageSize] = useState('A4'); // 'A4' | 'Letter'
+  const [marginSize, setMarginSize] = useState('normal'); // 'normal' | 'narrow' | 'wide'
+  const [lineSpacing, setLineSpacing] = useState('1.5');
+  const [printLayout, setPrintLayout] = useState(true);
+  const [zoom, setZoom] = useState(100);
+
+  // Editor Stats & Status
+  const [wordCount, setWordCount] = useState(0);
+  const [charCount, setCharCount] = useState(0);
+  const [saveStatus, setSaveStatus] = useState('Saved'); // 'Saved' | 'Saving...'
+  const [notification, setNotification] = useState(null);
+
+  // Formatting State
+  const [selectedFont, setSelectedFont] = useState('Inter');
+  const [selectedSize, setSelectedSize] = useState('3');
+  const [textColor, setTextColor] = useState('#111827');
+  const [highlightColor, setHighlightColor] = useState('#fef08a');
+
+  // Custom FM Fonts State
+  const [customFonts, setCustomFonts] = useState([]);
+  const [showFontModal, setShowFontModal] = useState(false);
+  const [showTableModal, setShowTableModal] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [tableRows, setTableRows] = useState(3);
+  const [tableCols, setTableCols] = useState(3);
+  const [fontUploadStatus, setFontUploadStatus] = useState('');
+
+  // Refs
+  const editorRef = useRef(null);
+  const savedSelectionRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const fontFileInputRef = useRef(null);
+  const saveTimerRef = useRef(null);
+
+  // Notification helper
+  const notify = (msg, type = 'success') => {
+    setNotification({ msg, type });
+    setTimeout(() => setNotification(null), 3500);
+  };
+
+  // Load external libraries (docx & mammoth) for real .docx import/export
+  useEffect(() => {
+    const loadScript = (src, id) => {
+      if (document.getElementById(id)) return;
+      const script = document.createElement('script');
+      script.src = src;
+      script.id = id;
+      script.async = true;
+      document.body.appendChild(script);
+    };
+    loadScript('https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js', 'docx-cdn');
+    loadScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js', 'mammoth-cdn');
+
+    // Inject Noto Sans Sinhala Google Font
+    if (!document.getElementById('noto-sinhala-font')) {
+      const link = document.createElement('link');
+      link.id = 'noto-sinhala-font';
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700&display=swap';
+      document.head.appendChild(link);
+    }
+  }, []);
+
+  // Load custom fonts from IndexedDB and register via FontFace API
+  useEffect(() => {
+    const loadSavedFonts = async () => {
+      try {
+        const storedFonts = await getAllFontsFromDB();
+        const loaded = [];
+        for (const f of storedFonts) {
+          try {
+            const fontFace = new FontFace(f.name, f.data);
+            await fontFace.load();
+            document.fonts.add(fontFace);
+            loaded.push({ id: f.id, name: f.name, fileName: f.fileName, size: f.size });
+          } catch (err) {
+            console.error('Failed to register saved font:', f.name, err);
+          }
+        }
+        setCustomFonts(loaded);
+      } catch (err) {
+        console.error('Error loading fonts from IndexedDB:', err);
+      }
+    };
+    loadSavedFonts();
+  }, []);
+
+  // Load saved document from localStorage
+  useEffect(() => {
+    const savedTitle = localStorage.getItem('docucraft_title');
+    const savedContent = localStorage.getItem('docucraft_content');
+    if (savedTitle) setDocTitle(savedTitle);
+    if (editorRef.current) {
+      if (savedContent) {
+        editorRef.current.innerHTML = savedContent;
+      } else {
+        editorRef.current.innerHTML = `
+          <h1 style="font-size: 26px; font-weight: bold; margin-bottom: 12px; color: #1e3a8a;">Welcome to DocuCraft Pro</h1>
+          <p style="margin-bottom: 12px;">A modern Word Processor built for seamless editing with <strong>custom Sinhala FM fonts</strong> (such as <em>FMBindumathi</em>, <em>FM Abhaya</em>, etc.).</p>
+          <p style="margin-bottom: 12px;">Click the <strong>"FM Fonts"</strong> button in the toolbar to upload your own <code>.ttf</code> or <code>.otf</code> font files. Once uploaded, they are saved securely in your browser and appear directly in the Font dropdown.</p>
+          <ul style="margin-left: 24px; margin-bottom: 12px; list-style-type: disc;">
+            <li>Use <strong>Home</strong> for fonts, colors, alignment, and lists.</li>
+            <li>Use <strong>Insert</strong> to add tables, horizontal lines, and page breaks.</li>
+            <li>Use <strong>Layout</strong> to change page size (A4 / Letter) and margins.</li>
+            <li>Export directly to <strong>.DOCX</strong>, <strong>PDF / Print</strong>, <strong>.HTML</strong>, or <strong>.TXT</strong>.</li>
+          </ul>
+        `;
+      }
+      updateStats();
+    }
+  }, []);
+
+  // Update Word & Character count
+  const updateStats = useCallback(() => {
+    if (!editorRef.current) return;
+    const text = editorRef.current.innerText || '';
+    const trimmed = text.trim();
+    setCharCount(text.length);
+    setWordCount(trimmed ? trimmed.split(/\s+/).length : 0);
+  }, []);
+
+  // Auto-save to localStorage
+  const triggerAutoSave = useCallback(() => {
+    setSaveStatus('Saving...');
+    updateStats();
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      if (editorRef.current) {
+        localStorage.setItem('docucraft_content', editorRef.current.innerHTML);
+        localStorage.setItem('docucraft_title', docTitle);
+        setSaveStatus('Saved');
+      }
+    }, 600);
+  }, [docTitle, updateStats]);
+
+  // Save title immediately on change
+  useEffect(() => {
+    localStorage.setItem('docucraft_title', docTitle);
+  }, [docTitle]);
+
+  // Selection Management to prevent cursor jumping when clicking toolbar buttons
+  const saveSelection = () => {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editorRef.current?.contains(sel.anchorNode)) {
+      savedSelectionRef.current = sel.getRangeAt(0).cloneRange();
+    }
+  };
+
+  const restoreSelection = () => {
+    if (savedSelectionRef.current) {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedSelectionRef.current);
+    } else if (editorRef.current) {
+      editorRef.current.focus();
+    }
+  };
+
+  // Rich Text Command Executor
+  const execCmd = (command, value = null) => {
+    restoreSelection();
+    document.execCommand(command, false, value);
+    editorRef.current?.focus();
+    saveSelection();
+    triggerAutoSave();
+  };
+
+  const handleFontChange = (fontName) => {
+    setSelectedFont(fontName);
+    execCmd('fontName', fontName);
+  };
+
+  const handleFontSizeChange = (size) => {
+    setSelectedSize(size);
+    execCmd('fontSize', size);
+  };
+
+  const handleTextColor = (color) => {
+    setTextColor(color);
+    execCmd('foreColor', color);
+  };
+
+  const handleHighlightColor = (color) => {
+    setHighlightColor(color);
+    execCmd('hiliteColor', color);
+  };
+
+  const handleLineSpacingChange = (spacing) => {
+    setLineSpacing(spacing);
+    if (editorRef.current) {
+      editorRef.current.style.lineHeight = spacing;
+    }
+    triggerAutoSave();
+  };
+
+  // ==========================================
+  // 3. Custom FM Font Upload & Management
+  // ==========================================
+  const handleFontUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+
+    setFontUploadStatus('Uploading and registering fonts...');
+    let successCount = 0;
+
+    for (const file of files) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['ttf', 'otf', 'woff', 'woff2'].includes(ext)) {
+        notify(`Unsupported font format: ${file.name}`, 'error');
+        continue;
+      }
+
+      if (file.size > 15 * 1024 * 1024) {
+        notify(`${file.name} exceeds the 15MB local storage limit.`, 'error');
+        continue;
+      }
+
+      try {
+        const buffer = await file.arrayBuffer();
+        const cleanName = file.name.replace(/\.(ttf|otf|woff2?)$/i, '').trim();
+        const fontFace = new FontFace(cleanName, buffer);
+        await fontFace.load();
+        document.fonts.add(fontFace);
+
+        const fontObj = {
+          id: `${cleanName}-${Date.now()}`,
+          name: cleanName,
+          fileName: file.name,
+          size: (file.size / 1024).toFixed(1) + ' KB',
+          data: buffer,
+        };
+
+        await saveFontToDB(fontObj);
+        setCustomFonts((prev) => [
+          ...prev.filter((f) => f.name !== cleanName),
+          { id: fontObj.id, name: fontObj.name, fileName: fontObj.fileName, size: fontObj.size },
+        ]);
+        successCount++;
+      } catch (err) {
+        console.error('Font upload error:', err);
+        notify(`Could not load font ${file.name}. Ensure it is a valid TTF/OTF file.`, 'error');
+      }
+    }
+
+    if (successCount > 0) {
+      notify(`${successCount} custom font(s) registered and saved!`);
+    }
+    setFontUploadStatus('');
+    if (fontFileInputRef.current) fontFileInputRef.current.value = '';
+  };
+
+  const handleRemoveFont = async (font) => {
+    try {
+      await deleteFontFromDB(font.id);
+      setCustomFonts((prev) => prev.filter((f) => f.id !== font.id));
+      if (selectedFont === font.name) setSelectedFont('Inter');
+      notify(`Removed font "${font.name}".`);
+    } catch (err) {
+      notify('Failed to remove font.', 'error');
+    }
+  };
+
+  const insertTestFMText = (fontName) => {
+    setShowFontModal(false);
+    setSelectedFont(fontName);
+    const sampleHTML = `<p style="font-family: '${fontName}', sans-serif; font-size: 20pt; margin: 12px 0;">wjia wkd.;hla fjkqfjka - ${fontName} Test (සිංහල FM Font Sample)</p>`;
+    restoreSelection();
+    document.execCommand('insertHTML', false, sampleHTML);
+    triggerAutoSave();
+    notify(`Inserted sample text using ${fontName}`);
+  };
+
+  // ==========================================
+  // 4. Insert Elements (Table, Line, Page Break)
+  // ==========================================
+  const handleInsertTable = () => {
+    const rows = Math.max(1, Math.min(20, parseInt(tableRows, 10) || 3));
+    const cols = Math.max(1, Math.min(12, parseInt(tableCols, 10) || 3));
+
+    let html = `<table style="width: 100%; border-collapse: collapse; margin: 16px 0; border: 1px solid #cbd5e1;">`;
+    for (let r = 0; r < rows; r++) {
+      html += `<tr>`;
+      for (let c = 0; c < cols; c++) {
+        const bg = r === 0 ? 'background-color: #f1f5f9; font-weight: bold;' : '';
+        html += `<td style="border: 1px solid #cbd5e1; padding: 8px 12px; min-width: 60px; ${bg}">${r === 0 ? `Header ${c + 1}` : '&nbsp;'}</td>`;
+      }
+      html += `</tr>`;
+    }
+    html += `</table><p><br></p>`;
+
+    setShowTableModal(false);
+    restoreSelection();
+    document.execCommand('insertHTML', false, html);
+    triggerAutoSave();
+  };
+
+  const insertPageBreak = () => {
+    const html = `<div class="page-break" style="page-break-after: always; border-top: 2px dashed #94a3b8; margin: 28px 0; position: relative; text-align: center;"><span style="background: #f8fafc; color: #64748b; font-size: 10px; padding: 0 8px; position: relative; top: -9px;">PAGE BREAK</span></div><p><br></p>`;
+    restoreSelection();
+    document.execCommand('insertHTML', false, html);
+    triggerAutoSave();
+  };
+
+  // ==========================================
+  // 5. New Document, Import & Export
+  // ==========================================
+  const handleNewDocument = () => {
+    if (editorRef.current) {
+      editorRef.current.innerHTML = '<p><br></p>';
+    }
+    setDocTitle('Untitled Document');
+    localStorage.removeItem('docucraft_content');
+    localStorage.setItem('docucraft_title', 'Untitled Document');
+    updateStats();
+    notify('Created a new blank document.');
+  };
+
+  const handleImportFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = file.name.split('.').pop().toLowerCase();
+
+    try {
+      if (ext === 'docx') {
+        if (!window.mammoth) {
+          notify('DOCX importer is still loading. Please try again in a second.', 'error');
+          return;
+        }
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await window.mammoth.convertToHtml({ arrayBuffer });
+        if (editorRef.current) {
+          editorRef.current.innerHTML = result.value;
+          setDocTitle(file.name.replace(/\.docx$/i, ''));
+          triggerAutoSave();
+          notify(`Imported "${file.name}" successfully!`);
+        }
+      } else if (ext === 'html' || ext === 'htm') {
+        const text = await file.text();
+        if (editorRef.current) {
+          editorRef.current.innerHTML = text;
+          setDocTitle(file.name.replace(/\.html?$/i, ''));
+          triggerAutoSave();
+          notify(`Imported HTML "${file.name}"!`);
+        }
+      } else if (ext === 'txt') {
+        const text = await file.text();
+        const html = text
+          .split('\n')
+          .map((line) => `<p>${line.replace(/</g, '&lt;').replace(/>/g, '&gt;') || '<br>'}</p>`)
+          .join('');
+        if (editorRef.current) {
+          editorRef.current.innerHTML = html;
+          setDocTitle(file.name.replace(/\.txt$/i, ''));
+          triggerAutoSave();
+          notify(`Imported "${file.name}"!`);
+        }
+      } else {
+        notify('Please upload a .docx, .html, or .txt file.', 'error');
+      }
+    } catch (err) {
+      console.error('Import error:', err);
+      notify('Failed to import file.', 'error');
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const exportAsTXT = () => {
+    const text = editorRef.current?.innerText || '';
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    downloadBlob(blob, `${docTitle || 'document'}.txt`);
+    setShowExportMenu(false);
+    notify('Exported as .TXT');
+  };
+
+  const exportAsHTML = () => {
+    const content = editorRef.current?.innerHTML || '';
+    const fullHTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${docTitle}</title></head><body style="font-family: Inter, sans-serif; max-width: 800px; margin: 40px auto; line-height: ${lineSpacing};">${content}</body></html>`;
+    const blob = new Blob([fullHTML], { type: 'text/html;charset=utf-8' });
+    downloadBlob(blob, `${docTitle || 'document'}.html`);
+    setShowExportMenu(false);
+    notify('Exported as .HTML');
+  };
+
+  const exportAsDOCX = async () => {
+    setShowExportMenu(false);
+    if (!window.docx || !editorRef.current) {
+      notify('DOCX library is still loading. Try again in a moment.', 'error');
+      return;
+    }
+
+    try {
+      const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } = window.docx;
+      const children = [];
+
+      const parseInlineNodes = (node, inheritedStyle = {}) => {
+        const runs = [];
+        node.childNodes.forEach((child) => {
+          if (child.nodeType === Node.TEXT_NODE) {
+            if (child.textContent) {
+              runs.push(
+                new TextRun({
+                  text: child.textContent,
+                  bold: inheritedStyle.bold || false,
+                  italics: inheritedStyle.italics || false,
+                  underline: inheritedStyle.underline ? {} : undefined,
+                  strike: inheritedStyle.strike || false,
+                  font: inheritedStyle.font || undefined,
+                })
+              );
+            }
+          } else if (child.nodeType === Node.ELEMENT_NODE) {
+            const tag = child.tagName.toLowerCase();
+            const style = { ...inheritedStyle };
+            if (tag === 'b' || tag === 'strong') style.bold = true;
+            if (tag === 'i' || tag === 'em') style.italics = true;
+            if (tag === 'u') style.underline = true;
+            if (tag === 's' || tag === 'strike' || tag === 'del') style.strike = true;
+            if (child.style?.fontFamily) {
+              style.font = child.style.fontFamily.replace(/['"]/g, '').split(',')[0].trim();
+            }
+            if (child.getAttribute('face')) {
+              style.font = child.getAttribute('face');
+            }
+            runs.push(...parseInlineNodes(child, style));
+          }
+        });
+        return runs;
+      };
+
+      const mapAlign = (textAlign) => {
+        if (textAlign === 'center') return AlignmentType.CENTER;
+        if (textAlign === 'right') return AlignmentType.RIGHT;
+        if (textAlign === 'justify') return AlignmentType.JUSTIFIED;
+        return AlignmentType.LEFT;
+      };
+
+      editorRef.current.childNodes.forEach((node) => {
+        if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+          children.push(new Paragraph({ children: [new TextRun(node.textContent)] }));
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          const tag = node.tagName.toLowerCase();
+          if (tag === 'h1') {
+            children.push(new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: mapAlign(node.style.textAlign), children: parseInlineNodes(node) }));
+          } else if (tag === 'h2') {
+            children.push(new Paragraph({ heading: HeadingLevel.HEADING_2, alignment: mapAlign(node.style.textAlign), children: parseInlineNodes(node) }));
+          } else if (tag === 'h3') {
+            children.push(new Paragraph({ heading: HeadingLevel.HEADING_3, alignment: mapAlign(node.style.textAlign), children: parseInlineNodes(node) }));
+          } else if (tag === 'ul' || tag === 'ol') {
+            node.querySelectorAll('li').forEach((li) => {
+              children.push(
+                new Paragraph({
+                  bullet: tag === 'ul' ? { level: 0 } : undefined,
+                  numbering: tag === 'ol' ? undefined : undefined,
+                  children: parseInlineNodes(li),
+                })
+              );
+            });
+          } else if (tag === 'table') {
+            const rows = [];
+            node.querySelectorAll('tr').forEach((tr) => {
+              const cells = [];
+              tr.querySelectorAll('td, th').forEach((td) => {
+                cells.push(
+                  new TableCell({
+                    children: [new Paragraph({ children: parseInlineNodes(td) })],
+                  })
+                );
+              });
+              if (cells.length) rows.push(new TableRow({ children: cells }));
+            });
+            if (rows.length) {
+              children.push(new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } }));
+            }
+          } else {
+            children.push(
+              new Paragraph({
+                alignment: mapAlign(node.style.textAlign),
+                children: parseInlineNodes(node),
+              })
+            );
+          }
+        }
+      });
+
+      const doc = new Document({
+        sections: [{ properties: {}, children: children.length ? children : [new Paragraph('')] }],
+      });
+
+      const blob = await Packer.toBlob(doc);
+      downloadBlob(blob, `${docTitle || 'document'}.docx`);
+      notify('Exported as real .DOCX file!');
+    } catch (err) {
+      console.error('DOCX Export error:', err);
+      notify('Failed to export DOCX file.', 'error');
+    }
+  };
+
+  const downloadBlob = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrint = () => {
+    setShowExportMenu(false);
+    window.print();
+  };
+
+  // Page layout dynamic classes
+  const pageDimensions = pageSize === 'A4' ? 'w-full max-w-[794px] min-h-[1123px]' : 'w-full max-w-[816px] min-h-[1056px]';
+  const pagePadding = marginSize === 'narrow' ? 'p-8 sm:p-10' : marginSize === 'wide' ? 'p-12 sm:p-24' : 'p-10 sm:p-16';
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-100 text-slate-800 font-sans select-none">
+      {/* Print-specific CSS */}
+      <style>{`
+        @media print {
+          body { background: white !important; }
+          .no-print { display: none !important; }
+          .print-area {
+            box-shadow: none !important;
+            border: none !important;
+            margin: 0 !important;
+            padding: 0.5in !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: auto !important;
+            transform: none !important;
+          }
+          .page-break {
+            border: none !important;
+          }
+          .page-break span { display: none !important; }
+        }
+        .editor-canvas:focus { outline: none; }
+        .editor-canvas table td { vertical-align: top; }
+        .editor-canvas ul { list-style-type: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
+        .editor-canvas ol { list-style-type: decimal; padding-left: 1.5rem; margin: 0.5rem 0; }
+      `}</style>
+
+      {/* Notification Toast */}
+      {notification && (
+        <div className={`no-print fixed bottom-12 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium transition-all ${
+          notification.type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white'
+        }`}>
+          {notification.type === 'error' ? <AlertCircle size={16} /> : <CheckCircle2 size={16} className="text-emerald-400" />}
+          <span>{notification.msg}</span>
+        </div>
+      )}
+
+      {/* Hidden File Inputs */}
+      <input ref={fileInputRef} type="file" accept=".docx,.html,.htm,.txt" onChange={handleImportFile} className="hidden" />
+      <input ref={fontFileInputRef} type="file" accept=".ttf,.otf,.woff,.woff2" multiple onChange={handleFontUpload} className="hidden" />
+
+      {/* ==========================================
+          Top Header Bar (Word Blue Style)
+      ========================================== */}
+      <header className="no-print bg-[#185abd] text-white px-3 sm:px-5 py-2 flex items-center justify-between shadow-sm">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="bg-white/15 p-1.5 rounded-md flex items-center justify-center">
+            <FileText size={20} className="text-white" />
+          </div>
+          <div className="flex flex-col min-w-0">
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={docTitle}
+                onChange={(e) => setDocTitle(e.target.value)}
+                className="bg-transparent hover:bg-white/10 focus:bg-white focus:text-slate-900 px-1.5 py-0.5 rounded text-sm sm:text-base font-semibold outline-none transition-colors w-40 sm:w-64 truncate"
+                title="Click to rename document"
+              />
+              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] bg-white/15 px-2 py-0.5 rounded-full text-blue-100">
+                <CheckCircle2 size={11} />
+                {saveStatus}
+              </span>
+            </div>
+            <span className="text-[10px] text-blue-200 px-1.5 hidden sm:block">DocuCraft Pro • Sinhala FM Font Ready</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button onClick={() => execCmd('undo')} title="Undo (Ctrl+Z)" className="p-2 hover:bg-white/15 rounded-md transition-colors">
+            <Undo2 size={17} />
+          </button>
+          <button onClick={() => execCmd('redo')} title="Redo (Ctrl+Y)" className="p-2 hover:bg-white/15 rounded-md transition-colors">
+            <Redo2 size={17} />
+          </button>
+
+          <button
+            onClick={handleNewDocument}
+            className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white/10 hover:bg-white/20 rounded-md transition-colors"
+          >
+            <FilePlus size={15} />
+            <span>New</span>
+          </button>
+
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white/10 hover:bg-white/20 rounded-md transition-colors"
+          >
+            <Upload size={15} />
+            <span className="hidden sm:inline">Import</span>
+          </button>
+
+          {/* Export Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setShowExportMenu((prev) => !prev)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white text-[#185abd] hover:bg-blue-50 rounded-md shadow-sm transition-colors"
+            >
+              <Download size={15} />
+              <span>Export</span>
+              <ChevronDown size={13} />
+            </button>
+
+            {showExportMenu && (
+              <div className="absolute right-0 mt-1.5 w-48 bg-white text-slate-700 rounded-lg shadow-xl border border-slate-200 py-1.5 z-50">
+                <button onClick={exportAsDOCX} className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex items-center gap-2.5 font-medium">
+                  <FileDown size={15} className="text-blue-600" />
+                  Download as .DOCX
+                </button>
+                <button onClick={handlePrint} className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex items-center gap-2.5 font-medium">
+                  <Printer size={15} className="text-slate-600" />
+                  Print / Save as PDF
+                </button>
+                <div className="my-1 border-t border-slate-100" />
+                <button onClick={exportAsHTML} className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex items-center gap-2.5">
+                  <FileCode size={15} className="text-orange-500" />
+                  Export as .HTML
+                </button>
+                <button onClick={exportAsTXT} className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex items-center gap-2.5">
+                  <FileText size={15} className="text-slate-500" />
+                  Export as .TXT
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* ==========================================
+          Ribbon Tabs Bar
+      ========================================== */}
+      <nav className="no-print bg-white border-b border-slate-200 px-3 sm:px-5 flex items-center justify-between">
+        <div className="flex items-center gap-1">
+          {[
+            { id: 'home', label: 'Home' },
+            { id: 'insert', label: 'Insert' },
+            { id: 'layout', label: 'Layout' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2 text-xs sm:text-sm font-medium border-b-2 transition-colors ${
+                activeTab === tab.id
+                  ? 'border-[#185abd] text-[#185abd]'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Dedicated FM Fonts Button */}
+        <button
+          onClick={() => setShowFontModal(true)}
+          className="flex items-center gap-1.5 my-1 px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition-colors"
+        >
+          <Sparkles size={14} />
+          <span>FM Fonts</span>
+          {customFonts.length > 0 && (
+            <span className="bg-indigo-600 text-white text-[10px] px-1.5 rounded-full">
+              {customFonts.length}
+            </span>
+          )}
+        </button>
+      </nav>
+
+      {/* ==========================================
+          Ribbon Toolbar Content
+      ========================================== */}
+      <div className="no-print bg-slate-50 border-b border-slate-200 px-3 sm:px-5 py-2 flex flex-wrap items-center gap-2 sm:gap-3 shadow-sm">
+        {activeTab === 'home' && (
+          <>
+            {/* Font Family */}
+            <div className="flex items-center gap-1.5">
+              <select
+                value={selectedFont}
+                onChange={(e) => handleFontChange(e.target.value)}
+                onMouseDown={saveSelection}
+                className="h-8 text-xs sm:text-sm bg-white border border-slate-300 rounded px-2 max-w-[170px] sm:max-w-[200px] outline-none focus:border-blue-500"
+              >
+                <optgroup label="Standard & Unicode Fonts">
+                  {DEFAULT_FONTS.map((f) => (
+                    <option key={f.name} value={f.name}>{f.label}</option>
+                  ))}
+                </optgroup>
+                {customFonts.length > 0 && (
+                  <optgroup label="Custom Uploaded FM Fonts">
+                    {customFonts.map((f) => (
+                      <option key={f.id} value={f.name}>{f.name} (FM)</option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+
+              {/* Font Size */}
+              <select
+                value={selectedSize}
+                onChange={(e) => handleFontSizeChange(e.target.value)}
+                onMouseDown={saveSelection}
+                className="h-8 text-xs sm:text-sm bg-white border border-slate-300 rounded px-1.5 outline-none focus:border-blue-500"
+              >
+                {FONT_SIZES.map((sz) => (
+                  <option key={sz} value={sz}>{FONT_SIZE_LABELS[sz]}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="h-6 w-px bg-slate-300 hidden sm:block" />
+
+            {/* Formatting Buttons */}
+            <div className="flex items-center gap-0.5">
+              <ToolBtn onClick={() => execCmd('bold')} title="Bold (Ctrl+B)"><Bold size={16} /></ToolBtn>
+              <ToolBtn onClick={() => execCmd('italic')} title="Italic (Ctrl+I)"><Italic size={16} /></ToolBtn>
+              <ToolBtn onClick={() => execCmd('underline')} title="Underline (Ctrl+U)"><Underline size={16} /></ToolBtn>
+              <ToolBtn onClick={() => execCmd('strikeThrough')} title="Strikethrough"><Strikethrough size={16} /></ToolBtn>
+            </div>
+
+            <div className="h-6 w-px bg-slate-300 hidden sm:block" />
+
+            {/* Colors */}
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-1 cursor-pointer bg-white border border-slate-300 rounded px-1.5 h-8 hover:bg-slate-100" title="Text Color">
+                <Type size={14} className="text-slate-600" />
+                <input
+                  type="color"
+                  value={textColor}
+                  onMouseDown={saveSelection}
+                  onChange={(e) => handleTextColor(e.target.value)}
+                  className="w-5 h-5 cursor-pointer border-0 bg-transparent p-0"
+                />
+              </label>
+
+              <label className="flex items-center gap-1 cursor-pointer bg-white border border-slate-300 rounded px-1.5 h-8 hover:bg-slate-100" title="Highlight Color">
+                <Highlighter size={14} className="text-slate-600" />
+                <input
+                  type="color"
+                  value={highlightColor}
+                  onMouseDown={saveSelection}
+                  onChange={(e) => handleHighlightColor(e.target.value)}
+                  className="w-5 h-5 cursor-pointer border-0 bg-transparent p-0"
+                />
+              </label>
+            </div>
+
+            <div className="h-6 w-px bg-slate-300 hidden sm:block" />
+
+            {/* Alignment */}
+            <div className="flex items-center gap-0.5">
+              <ToolBtn onClick={() => execCmd('justifyLeft')} title="Align Left"><AlignLeft size={16} /></ToolBtn>
+              <ToolBtn onClick={() => execCmd('justifyCenter')} title="Align Center"><AlignCenter size={16} /></ToolBtn>
+              <ToolBtn onClick={() => execCmd('justifyRight')} title="Align Right"><AlignRight size={16} /></ToolBtn>
+              <ToolBtn onClick={() => execCmd('justifyFull')} title="Justify"><AlignJustify size={16} /></ToolBtn>
+            </div>
+
+            <div className="h-6 w-px bg-slate-300 hidden sm:block" />
+
+            {/* Lists */}
+            <div className="flex items-center gap-0.5">
+              <ToolBtn onClick={() => execCmd('insertUnorderedList')} title="Bullet List"><List size={16} /></ToolBtn>
+              <ToolBtn onClick={() => execCmd('insertOrderedList')} title="Numbered List"><ListOrdered size={16} /></ToolBtn>
+            </div>
+
+            {/* Line Spacing */}
+            <div className="flex items-center gap-1 ml-1">
+              <span className="text-[11px] text-slate-500 font-medium hidden md:inline">Spacing:</span>
+              <select
+                value={lineSpacing}
+                onChange={(e) => handleLineSpacingChange(e.target.value)}
+                className="h-8 text-xs bg-white border border-slate-300 rounded px-1.5 outline-none"
+              >
+                {LINE_SPACINGS.map((ls) => (
+                  <option key={ls.value} value={ls.value}>{ls.label}</option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
+
+        {activeTab === 'insert' && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => { saveSelection(); setShowTableModal(true); }}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-blue-50 hover:border-blue-300 rounded text-xs font-medium transition-colors"
+            >
+              <TableIcon size={15} className="text-blue-600" />
+              <span>Insert Table</span>
+            </button>
+
+            <button
+              onClick={() => execCmd('insertHorizontalRule')}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-blue-50 hover:border-blue-300 rounded text-xs font-medium transition-colors"
+            >
+              <Minus size={15} className="text-slate-600" />
+              <span>Horizontal Line</span>
+            </button>
+
+            <button
+              onClick={insertPageBreak}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-blue-50 hover:border-blue-300 rounded text-xs font-medium transition-colors"
+            >
+              <SeparatorHorizontal size={15} className="text-indigo-600" />
+              <span>Page Break</span>
+            </button>
+
+            <button
+              onClick={() => setShowFontModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 rounded text-xs font-medium transition-colors"
+            >
+              <Upload size={15} />
+              <span>Upload Custom FM Font</span>
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'layout' && (
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-slate-600">Page Size:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(e.target.value)}
+                className="h-8 text-xs bg-white border border-slate-300 rounded px-2 outline-none"
+              >
+                <option value="A4">A4 (210 × 297 mm)</option>
+                <option value="Letter">Letter (8.5 × 11 in)</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-slate-600">Margins:</span>
+              <select
+                value={marginSize}
+                onChange={(e) => setMarginSize(e.target.value)}
+                className="h-8 text-xs bg-white border border-slate-300 rounded px-2 outline-none"
+              >
+                <option value="normal">Normal</option>
+                <option value="narrow">Narrow</option>
+                <option value="wide">Wide</option>
+              </select>
+            </div>
+
+            <button
+              onClick={() => setPrintLayout((p) => !p)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border transition-colors ${
+                printLayout ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white border-slate-300 text-slate-700'
+              }`}
+            >
+              <BookOpen size={14} />
+              <span>{printLayout ? 'Print Layout View' : 'Web View'}</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* ==========================================
+          Main Document Workspace
+      ========================================== */}
+      <main className="flex-1 overflow-auto p-4 sm:p-8 flex justify-center items-start bg-slate-200/70">
+        <div
+          className={`print-area bg-white transition-all duration-200 select-text ${
+            printLayout ? `${pageDimensions} shadow-xl border border-slate-300 rounded-sm` : 'w-full max-w-5xl min-h-[75vh] shadow-sm rounded-lg'
+          } ${pagePadding}`}
+          style={{
+            transform: zoom !== 100 ? `scale(${zoom / 100})` : 'none',
+            transformOrigin: 'top center',
+          }}
+        >
+          <div
+            ref={editorRef}
+            contentEditable
+            suppressContentEditableWarning
+            onInput={triggerAutoSave}
+            onMouseUp={saveSelection}
+            onKeyUp={saveSelection}
+            className="editor-canvas min-h-[600px] text-slate-900"
+            style={{
+              fontFamily: `'${selectedFont}', sans-serif`,
+              lineHeight: lineSpacing,
+              fontSize: '15px',
+            }}
+          />
+        </div>
+      </main>
+
+      {/* ==========================================
+          Bottom Status Bar
+      ========================================== */}
+      <footer className="no-print bg-white border-t border-slate-200 px-4 py-1.5 flex items-center justify-between text-[11px] sm:text-xs text-slate-600">
+        <div className="flex items-center gap-4">
+          <span>Words: <strong>{wordCount}</strong></span>
+          <span>Characters: <strong>{charCount}</strong></span>
+          <span className="hidden sm:inline">Font: <strong>{selectedFont}</strong></span>
+          <span className="hidden md:inline">Page: <strong>{pageSize}</strong></span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button onClick={() => setZoom((z) => Math.max(70, z - 10))} className="hover:text-slate-900 font-bold px-1">-</button>
+          <span className="w-10 text-center font-medium">{zoom}%</span>
+          <button onClick={() => setZoom((z) => Math.min(140, z + 10))} className="hover:text-slate-900 font-bold px-1">+</button>
+        </div>
+      </footer>
+
+      {/* ==========================================
+          Modal: Custom Sinhala FM Font Manager
+      ========================================== */}
+      {showFontModal && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+            <div className="px-5 py-4 bg-gradient-to-r from-indigo-600 to-blue-600 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles size={18} />
+                <h2 className="font-semibold text-base">Sinhala FM Font Manager</h2>
+              </div>
+              <button onClick={() => setShowFontModal(false)} className="p-1 hover:bg-white/20 rounded-md">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Upload your custom <strong>.ttf</strong> or <strong>.otf</strong> font files (e.g., <em>FMBindumathi</em>, <em>FM Abhaya</em>, <em>DL-Araliya</em>).
+                Fonts are stored in your browser via IndexedDB so they stay available even after refreshing the page.
+              </p>
+
+              {/* Upload Dropzone */}
+              <div
+                onClick={() => fontFileInputRef.current?.click()}
+                className="border-2 border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 rounded-xl p-6 text-center cursor-pointer transition-colors"
+              >
+                <Upload size={28} className="mx-auto text-indigo-600 mb-2" />
+                <p className="text-sm font-semibold text-indigo-900">Click to Upload .TTF / .OTF Fonts</p>
+                <p className="text-[11px] text-slate-500 mt-1">Supports multiple files (Max 15MB per font)</p>
+                {fontUploadStatus && <p className="text-xs text-indigo-600 mt-2 font-medium">{fontUploadStatus}</p>}
+              </div>
+
+              {/* Uploaded Fonts List */}
+              <div>
+                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                  Installed Custom Fonts ({customFonts.length})
+                </h3>
+                {customFonts.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic py-4 text-center bg-slate-50 rounded-lg border border-slate-100">
+                    No custom fonts uploaded yet.
+                  </p>
+                ) : (
+                  <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
+                    {customFonts.map((font) => (
+                      <div key={font.id} className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-slate-800 truncate">{font.name}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{font.fileName} • {font.size}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() => insertTestFMText(font.name)}
+                            className="px-2.5 py-1 text-[11px] font-medium bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded transition-colors"
+                          >
+                            Test FM Text
+                          </button>
+                          <button
+                            onClick={() => handleRemoveFont(font)}
+                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                            title="Remove font"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+              <button
+                onClick={() => setShowFontModal(false)}
+                className="px-4 py-1.5 bg-slate-900 text-white text-xs font-medium rounded-lg hover:bg-slate-800 transition-colors"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==========================================
+          Modal: Insert Table
+      ========================================== */}
+      {showTableModal && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-xs overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-semibold text-sm flex items-center gap-2">
+                <TableIcon size={16} className="text-blue-600" />
+                Insert Table
+              </h3>
+              <button onClick={() => setShowTableModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Rows</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={tableRows}
+                  onChange={(e) => setTableRows(e.target.value)}
+                  className="w-full border border-slate-300 rounded px-2.5 py-1.5 text-sm outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Columns</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="12"
+                  value={tableCols}
+                  onChange={(e) => setTableCols(e.target.value)}
+                  className="w-full border border-slate-300 rounded px-2.5 py-1.5 text-sm outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+            <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+              <button onClick={() => setShowTableModal(false)} className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-200 rounded">Cancel</button>
+              <button onClick={handleInsertTable} className="px-3 py-1.5 text-xs font-semibold bg-[#185abd] text-white rounded hover:bg-blue-700">Insert</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Reusable Toolbar Button Component
+function ToolBtn({ children, onClick, title }) {
+  return (
+    <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      title={title}
+      className="p-1.5 h-8 w-8 flex items-center justify-center rounded hover:bg-slate-200 text-slate-700 active:bg-slate-300 transition-colors"
+    >
+      {children}
+    </button>
+  );
+}
+```
