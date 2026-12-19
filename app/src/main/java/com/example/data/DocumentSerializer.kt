@@ -131,6 +131,7 @@ object DocumentSerializer {
                 is DocumentBlock.HorizontalRule -> sb.append("----------------------------------------\n")
                 is DocumentBlock.PageBreak -> sb.append("\n--- PAGE BREAK ---\n\n")
             }
+                else -> {}
         }
         return sb.toString().trimEnd()
     }

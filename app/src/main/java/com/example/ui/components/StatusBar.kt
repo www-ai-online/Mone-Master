@@ -133,3 +133,5 @@ fun StatusBar(
         }
     }
 }
+
+private val JetBrainsMonoFontFamily = androidx.compose.ui.text.font.FontFamily.Monospace

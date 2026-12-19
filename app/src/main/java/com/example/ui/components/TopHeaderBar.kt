@@ -365,3 +365,5 @@ fun TopHeaderBar(
         }
     }
 }
+
+private val WordRoyalBlue = androidx.compose.ui.graphics.Color(0xFF185ABD)
