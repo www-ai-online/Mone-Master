@@ -13,10 +13,12 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
@@ -44,6 +46,14 @@ import com.example.FmConverterActivity
 import com.example.MainActivity
 import com.example.R
 import com.example.ThemesActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 class FmSinhalaImeService : InputMethodService() {
@@ -138,6 +148,14 @@ class FmSinhalaImeService : InputMethodService() {
     private var gifPanelView: LinearLayout? = null
     private var clipboardPanelView: LinearLayout? = null
     private var bottomInsetPx = 0
+
+    private val gifScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val gifPreviewSemaphore = Semaphore(3)
+    private val gifOnlineUrlsByCategory = mutableMapOf<String, List<String>>()
+    private val gifFetchedCategories = mutableSetOf<String>()
+    private var gifStatusText: String? = null
+    private var gifBusyItemId: String? = null
+    private var gifPanelGeneration = 0
 
     private lateinit var prefs: SharedPreferences
     private lateinit var topBarPrefs: SharedPreferences
@@ -349,6 +367,7 @@ class FmSinhalaImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        gifScope.cancel()
         stopMicPulseAnimation()
         uiHandler.removeCallbacksAndMessages(null)
         activeLongPressRunnable = null
@@ -1602,6 +1621,13 @@ class FmSinhalaImeService : InputMethodService() {
                         ",", "." -> 22f
                         else -> 20f
                     }
+                    val mainTopPad = when {
+                        fmSymbolHint == null -> 0
+                        panelKey == PanelKey.SYMBOLS || panelKey == PanelKey.SYMBOLS_SHIFT -> {
+                            if (key == ",") dp(4) else dp(7)
+                        }
+                        else -> 0
+                    }
                     val mainText = TextView(this).apply {
                         text = displayLabel
                         setTextColor(effectiveTextColor)
@@ -1612,6 +1638,7 @@ class FmSinhalaImeService : InputMethodService() {
                         isSingleLine = true
                         isClickable = false
                         isFocusable = false
+                        setPadding(0, mainTopPad, 0, 0)
                         layoutParams = FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT
@@ -1677,11 +1704,17 @@ class FmSinhalaImeService : InputMethodService() {
                         val hintText = TextView(this).apply {
                             text = cornerHint
                             setTextColor(effectiveHintColor)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                            setTextSize(
+                                TypedValue.COMPLEX_UNIT_SP,
+                                if (fmSymbolHint != null) 9.5f else 10.5f
+                            )
+                            typeface = if (fmSymbolHint != null) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                            includeFontPadding = false
+                            alpha = if (fmSymbolHint != null) 0.9f else 1f
                             gravity = Gravity.TOP or Gravity.END
                             isClickable = false
                             isFocusable = false
-                            setPadding(0, dp(2), dp(4), 0)
+                            setPadding(0, dp(2), dp(3.5f), 0)
                             layoutParams = FrameLayout.LayoutParams(
                                 FrameLayout.LayoutParams.MATCH_PARENT,
                                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -1960,10 +1993,24 @@ class FmSinhalaImeService : InputMethodService() {
     }
 
     private fun showOrRebuildGifPanel() {
+        val categories = GifCatalog.categories
+        val safeIdx = selectedGifCategoryIndex.coerceIn(0, categories.lastIndex)
+        val activeCategory = categories[safeIdx]
+        val generation = ++gifPanelGeneration
+
+        val cachedUrls = gifOnlineUrlsByCategory[activeCategory.id].orEmpty()
+        val status = when {
+            gifBusyItemId != null -> "Sending GIF…"
+            cachedUrls.isNotEmpty() -> "Online & cached"
+            activeCategory.id in gifFetchedCategories -> "Animated GIFs ready"
+            else -> "Loading online…"
+        }
+        gifStatusText = status
+
         gifPanelView?.let { bodyContainer.removeView(it) }
         val panel = GifPanelHelper.buildGifPanel(
             context = this,
-            selectedCategoryIndex = selectedGifCategoryIndex,
+            selectedCategoryIndex = safeIdx,
             accentColor = themeSpec.accentColor,
             cardColor = panelCardColor(),
             buttonColor = panelButtonColor(),
@@ -1974,6 +2021,9 @@ class FmSinhalaImeService : InputMethodService() {
                 isGifView = false
                 syncUiVisibility()
             },
+            onlineUrls = cachedUrls,
+            statusLabel = gifStatusText,
+            busyItemId = gifBusyItemId,
             onSelectCategory = { idx ->
                 selectedGifCategoryIndex = idx
                 showOrRebuildGifPanel()
@@ -1983,13 +2033,131 @@ class FmSinhalaImeService : InputMethodService() {
                 isEmojiView = true
                 syncUiVisibility()
             },
-            onGifSelected = { item ->
-                composer.reset()
-                currentInputConnection?.commitText(item.insertText, 1)
+            onBindPreview = { item, onlineUrl, previewView, fallbackEmoji ->
+                bindGifPreview(item, onlineUrl, previewView, fallbackEmoji, generation)
+            },
+            onGifSelected = { item, onlineUrl ->
+                sendAnimatedGif(item, onlineUrl)
             }
         )
         gifPanelView = panel
         bodyContainer.addView(panel)
+
+        // Fetch online HTTPS GIF URLs once per category when not yet resolved
+        if (activeCategory.id !in gifFetchedCategories && cachedUrls.isEmpty()) {
+            val catId = activeCategory.id
+            val catQuery = activeCategory.searchQuery
+            gifScope.launch {
+                val urls = GifMediaManager.fetchOnlineUrlsForCategory(catId, catQuery)
+                gifFetchedCategories.add(catId)
+                if (urls.isNotEmpty()) {
+                    gifOnlineUrlsByCategory[catId] = urls
+                }
+                if (isGifView &&
+                    selectedGifCategoryIndex.coerceIn(0, categories.lastIndex) == safeIdx &&
+                    gifPanelGeneration == generation
+                ) {
+                    showOrRebuildGifPanel()
+                }
+            }
+        }
+    }
+
+    private fun bindGifPreview(
+        item: GifItem,
+        onlineUrl: String?,
+        previewView: ImageView,
+        fallbackEmoji: TextView,
+        panelGeneration: Int
+    ) {
+        gifScope.launch {
+            val drawable = gifPreviewSemaphore.withPermit {
+                withContext(Dispatchers.IO) {
+                    val cached = GifMediaManager.cachedFileFor(this@FmSinhalaImeService, item.id)
+                    if (GifMediaManager.isValidCachedGif(cached)) {
+                        return@withContext GifMediaManager.loadPreviewDrawable(this@FmSinhalaImeService, cached)
+                    }
+                    // Download online preview eagerly; generate offline GIF fallback lazily when online URL is absent
+                    if (onlineUrl != null) {
+                        val resolved = GifMediaManager.resolveGifFile(this@FmSinhalaImeService, item, onlineUrl)
+                        GifMediaManager.loadPreviewDrawable(this@FmSinhalaImeService, resolved.file)
+                    } else {
+                        null
+                    }
+                }
+            }
+            if (drawable != null &&
+                isGifView &&
+                gifPanelGeneration == panelGeneration &&
+                previewView.tag == item.id
+            ) {
+                previewView.setImageDrawable(drawable)
+                fallbackEmoji.visibility = View.INVISIBLE
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && drawable is AnimatedImageDrawable) {
+                    drawable.start()
+                }
+            }
+        }
+    }
+
+    private fun sendAnimatedGif(item: GifItem, onlineUrl: String?) {
+        if (gifBusyItemId != null) return
+        val ic = currentInputConnection
+        val editorInfo = currentInputEditorInfo
+        if (ic == null || editorInfo == null) {
+            Toast.makeText(this, "No active text field for GIF", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!GifContentSender.supportsGif(editorInfo)) {
+            Toast.makeText(this, "This app doesn't support sending GIFs", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        composer.reset()
+        gifBusyItemId = item.id
+        showOrRebuildGifPanel()
+
+        gifScope.launch {
+            val result = try {
+                val resolved = GifMediaManager.resolveGifFile(this@FmSinhalaImeService, item, onlineUrl)
+                val freshIc = currentInputConnection ?: ic
+                val freshEditorInfo = currentInputEditorInfo ?: editorInfo
+                GifContentSender.sendGifFile(
+                    context = this@FmSinhalaImeService,
+                    inputConnection = freshIc,
+                    editorInfo = freshEditorInfo,
+                    gifFile = resolved.file,
+                    descriptionLabel = item.title,
+                    linkUrl = if (resolved.fromOnline) onlineUrl else null
+                )
+            } catch (e: Exception) {
+                GifContentSender.SendResult.Failed(e.message ?: "Unable to load GIF")
+            } finally {
+                gifBusyItemId = null
+            }
+
+            if (isGifView) {
+                showOrRebuildGifPanel()
+            }
+
+            when (result) {
+                is GifContentSender.SendResult.Sent -> Unit
+                is GifContentSender.SendResult.UnsupportedApp -> {
+                    Toast.makeText(
+                        this@FmSinhalaImeService,
+                        "This app doesn't support sending GIFs",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                is GifContentSender.SendResult.Failed -> {
+                    Toast.makeText(
+                        this@FmSinhalaImeService,
+                        result.message,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun buildEmojiPanel(): LinearLayout {

@@ -191,6 +191,13 @@ object FmConverter {
         map["fø!"] = "ද\u0DCA\u200Dරෞ"
         map["ffø"] = "ද\u0DCA\u200Dරෛ"
         map["("] = ":"
+        // Legacy FM / FMBindumathi symbol & punctuation mappings (FM -> Unicode only)
+        map["$"] = "/"
+        map["¡"] = "."
+        map["^"] = "("
+        map["&"] = ")"
+        map["\""] = ","
+        map["'"] = "."
         for ((uni, fm) in FM_KEY_MAP) {
             if (!map.containsKey(fm)) {
                 map[fm] = uni
@@ -213,6 +220,7 @@ object FmConverter {
     fun fmToUnicode(text: String): String {
         if (text.isEmpty()) return ""
         val out = StringBuilder(text.length)
+        var inFmWordContext = false
         var i = 0
         while (i < text.length) {
             // 1. Handle double-kombuwa (`ff` + consonant [+ medial]) -> <C>ෛ
@@ -229,6 +237,7 @@ object FmConverter {
                         out.append(cUni).append('\u0DDB')
                         i = afterC
                     }
+                    inFmWordContext = true
                     continue
                 }
             }
@@ -264,6 +273,7 @@ object FmConverter {
                                 i = afterMedial
                             }
                         }
+                        inFmWordContext = true
                         continue
                     }
                 }
@@ -285,14 +295,16 @@ object FmConverter {
             }
             if (mapped != null) {
                 out.append(mapped)
+                inFmWordContext = containsSinhalaChar(mapped)
                 i += matchedLen
                 continue
             }
 
-            // 4. For single-char ambiguous ASCII symbols (., , ( ) : ; ' | / etc.),
-            // keep the literal symbol unless directly attached to an FM letter/extended glyph.
-            if (ch in AMBIGUOUS_FM_SYMBOLS && !hasAdjacentFmLetter(text, i)) {
+            // 4. For single-char ambiguous ASCII symbols (., , ( ) : ; ' " | / etc.),
+            // keep the literal symbol unless directly attached to an FM letter/Sinhala word.
+            if (ch in AMBIGUOUS_FM_SYMBOLS && !inFmWordContext && !hasAdjacentFmLetter(text, i)) {
                 out.append(ch)
+                inFmWordContext = false
                 i += 1
                 continue
             }
@@ -300,13 +312,21 @@ object FmConverter {
             val singleMapped = REVERSE_FM_MAP[ch.toString()]
             if (singleMapped != null) {
                 out.append(singleMapped)
+                inFmWordContext = when {
+                    containsSinhalaChar(singleMapped) -> true
+                    ch in UNCONDITIONAL_FM_PUNCTUATION -> inFmWordContext
+                    else -> false
+                }
             } else {
                 out.append(ch)
+                inFmWordContext = false
             }
             i += 1
         }
         return out.toString()
     }
+
+    private fun containsSinhalaChar(s: String): Boolean = s.any { it in '\u0D80'..'\u0DFF' }
 
     private fun hasAdjacentFmLetter(text: String, index: Int): Boolean {
         val prev = if (index > 0) text[index - 1] else null
@@ -316,8 +336,10 @@ object FmConverter {
 
     private fun isFmLetterOrExt(c: Char): Boolean {
         if (c in 'a'..'z' || c in 'A'..'Z') return true
-        return c.code in 0x00A0..0x024F || c == '™' || c == '–' || c == '—' || c == '“' || c == '”'
+        return (c != '¡' && c.code in 0x00A0..0x024F) || c == '™' || c == '–' || c == '—' || c == '“' || c == '”'
     }
+
+    private val UNCONDITIONAL_FM_PUNCTUATION: Set<Char> = setOf('$', '¡', '^', '&')
 
     private val AMBIGUOUS_FM_SYMBOLS: Set<Char> = setOf(
         '.', ',', ';', ':', '(', ')', '-', '\'', '"', '|', '/',

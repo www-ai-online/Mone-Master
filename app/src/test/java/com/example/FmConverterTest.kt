@@ -153,4 +153,28 @@ class FmConverterTest {
         assertEquals("føda", FmConverter.convertUniToFm("ද\u0DCA\u200Dරෝ"))
         assertEquals("ද\u0DCA\u200Dරෝ", FmConverter.fmToUnicode("føda"))
     }
+
+    @Test
+    fun convertsLegacyFmSymbolsAndPunctuationToUnicode() {
+        assertEquals("සිංහල/.", FmConverter.fmToUnicode("isxy,$¡"))
+        assertEquals("සිංහල /.", FmConverter.fmToUnicode("isxy, $¡"))
+        assertEquals("/.", FmConverter.fmToUnicode("$¡"))
+        assertEquals("/", FmConverter.fmToUnicode("$"))
+        assertEquals(".", FmConverter.fmToUnicode("¡"))
+        assertEquals("(", FmConverter.fmToUnicode("^"))
+        assertEquals(")", FmConverter.fmToUnicode("&"))
+        assertEquals("(සිංහල)", FmConverter.fmToUnicode("^isxy,&"))
+        assertEquals("සිංහල/.", FmConverter.fmToUnicode("isxy,$'"))
+        assertEquals("සිංහල.", FmConverter.fmToUnicode("isxy,'"))
+        assertEquals("සිංහල,", FmConverter.fmToUnicode("isxy,\""))
+        assertEquals("සිංහල:", FmConverter.fmToUnicode("isxy,("))
+        assertEquals(".,", FmConverter.fmToUnicode("¡,"))
+        assertEquals("ආයුබෝවන්.", FmConverter.fmToUnicode("wdhqfndajka'"))
+        assertEquals("ආයුබෝවන්,", FmConverter.fmToUnicode("wdhqfndajka\""))
+        assertEquals("සිංහල", FmConverter.fmToUnicode("isxy,"))
+        // Reverse Unicode -> FM remains intact
+        assertEquals("isxy,", FmConverter.convertUniToFm("සිංහල"))
+        assertEquals("(", FmConverter.convertUniToFm(":"))
+        assertEquals("2026 w, l.", FmConverter.convertUniToFm("2026 අ, ක."))
+    }
 }

@@ -79,7 +79,9 @@ class LayoutsAndGifCatalogTest {
         assertEquals(":", hints["("])
         assertEquals(",", hints["\""])
         assertEquals(".", hints["'"])
+        assertEquals(".", hints["¡"])
         assertEquals("ළු", hints["¿"])
+        assertEquals(null, hints["."])
 
         val skip = setOf("SHIFT", "BACK", "ABC", "LANG", "SPACE", "ENTER", ".") +
             ('0'..'9').map { it.toString() }

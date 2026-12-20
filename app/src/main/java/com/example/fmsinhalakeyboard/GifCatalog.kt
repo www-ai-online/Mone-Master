@@ -7,24 +7,30 @@ data class GifItem(
     val badgeEmoji: String,
     val caption: String,
     val accentColorHex: Long,
-    val insertText: String
+    val insertText: String,
+    val searchQuery: String = title,
+    val gifUrl: String? = null,
+    val previewUrl: String? = null
 )
 
 data class GifCategory(
     val id: String,
     val name: String,
     val icon: String,
+    val searchQuery: String,
     val items: List<GifItem>
 )
 
 /**
- * Self-contained offline catalog with 20 categories x 20 animated reaction cards = 400 GIF items.
+ * Catalog with 20 categories x 20 GIF items = 400 entries.
+ * Supports online GIF lookup via searchQuery/gifUrl with local caching and animated GIF89a fallback.
  */
 object GifCatalog {
 
     private fun buildItems(
         categoryId: String,
         categoryName: String,
+        categoryQuery: String,
         accentHex: Long,
         entries: List<Triple<String, String, String>>
     ): List<GifItem> = entries.mapIndexed { idx, (emoji, title, caption) ->
@@ -35,7 +41,8 @@ object GifCatalog {
             badgeEmoji = emoji,
             caption = caption,
             accentColorHex = accentHex,
-            insertText = "$emoji $caption"
+            insertText = "$emoji $caption",
+            searchQuery = if (title.any { it.code > 127 }) categoryQuery else "$title $categoryQuery"
         )
     }
 
@@ -44,8 +51,9 @@ object GifCatalog {
             id = "sinhala",
             name = "Sinhala",
             icon = "🇱🇰",
+            searchQuery = "sri lanka celebration",
             items = buildItems(
-                "sinhala", "Sinhala", 0xFF0F766E,
+                "sinhala", "Sinhala", "sri lanka celebration", 0xFF0F766E,
                 listOf(
                     Triple("🙏", "ආයුබෝවන්", "ආයුබෝවන්!"),
                     Triple("👋", "කොහොමද", "කොහොමද ඔයාට?"),
@@ -74,8 +82,9 @@ object GifCatalog {
             id = "reactions",
             name = "Reactions",
             icon = "😮",
+            searchQuery = "reaction emoji",
             items = buildItems(
-                "reactions", "Reactions", 0xFF2563EB,
+                "reactions", "Reactions", "reaction emoji", 0xFF2563EB,
                 listOf(
                     Triple("👍", "Thumbs Up", "Thumbs up!"),
                     Triple("👎", "Thumbs Down", "Nope!"),
@@ -104,8 +113,9 @@ object GifCatalog {
             id = "greetings",
             name = "Greetings",
             icon = "👋",
+            searchQuery = "wave hello",
             items = buildItems(
-                "greetings", "Greetings", 0xFF0891B2,
+                "greetings", "Greetings", "wave hello", 0xFF0891B2,
                 listOf(
                     Triple("👋", "Hello", "Hello there!"),
                     Triple("🙋", "Hey", "Hey friend!"),
@@ -134,8 +144,9 @@ object GifCatalog {
             id = "love",
             name = "Love",
             icon = "❤️",
+            searchQuery = "heart love",
             items = buildItems(
-                "love", "Love", 0xFFE11D48,
+                "love", "Love", "heart love", 0xFFE11D48,
                 listOf(
                     Triple("❤️", "I Love You", "I love you!"),
                     Triple("😍", "Heart Eyes", "Totally adore you!"),
@@ -164,8 +175,9 @@ object GifCatalog {
             id = "funny",
             name = "Funny",
             icon = "😂",
+            searchQuery = "funny laugh",
             items = buildItems(
-                "funny", "Funny", 0xFFD97706,
+                "funny", "Funny", "funny laugh", 0xFFD97706,
                 listOf(
                     Triple("😂", "ROFL", "Rolling on the floor laughing!"),
                     Triple("🤣", "Dead", "I can't stop laughing!"),
@@ -194,8 +206,9 @@ object GifCatalog {
             id = "angry",
             name = "Angry",
             icon = "😠",
+            searchQuery = "angry fire",
             items = buildItems(
-                "angry", "Angry", 0xFFDC2626,
+                "angry", "Angry", "angry fire", 0xFFDC2626,
                 listOf(
                     Triple("😠", "Annoyed", "Seriously annoyed!"),
                     Triple("😡", "Furious", "So mad right now!"),
@@ -224,8 +237,9 @@ object GifCatalog {
             id = "sorry",
             name = "Sorry",
             icon = "🙏",
+            searchQuery = "sad rain",
             items = buildItems(
-                "sorry", "Sorry", 0xFF7C3AED,
+                "sorry", "Sorry", "sad rain", 0xFF7C3AED,
                 listOf(
                     Triple("🙏", "So Sorry", "I'm so sorry!"),
                     Triple("😔", "My Bad", "My bad, forgive me!"),
@@ -254,8 +268,9 @@ object GifCatalog {
             id = "thanks",
             name = "Thanks",
             icon = "💐",
+            searchQuery = "thank you applause",
             items = buildItems(
-                "thanks", "Thanks", 0xFF059669,
+                "thanks", "Thanks", "thank you applause", 0xFF059669,
                 listOf(
                     Triple("🙏", "Thank You", "Thank you so much!"),
                     Triple("❤️", "Big Thanks", "Thanks from the heart!"),
@@ -284,8 +299,9 @@ object GifCatalog {
             id = "celebration",
             name = "Celebration",
             icon = "🎉",
+            searchQuery = "fireworks celebration",
             items = buildItems(
-                "celebration", "Celebration", 0xFFDB2777,
+                "celebration", "Celebration", "fireworks celebration", 0xFFDB2777,
                 listOf(
                     Triple("🎉", "Party Time", "Party time!"),
                     Triple("🥳", "Woohoo", "Woohoo celebrate!"),
@@ -314,8 +330,9 @@ object GifCatalog {
             id = "sports",
             name = "Sports",
             icon = "🏏",
+            searchQuery = "cricket football sports",
             items = buildItems(
-                "sports", "Sports", 0xFF16A34A,
+                "sports", "Sports", "cricket football sports", 0xFF16A34A,
                 listOf(
                     Triple("🏏", "Six!", "What a six!"),
                     Triple("🏏", "Howzat!", "Howzat! Out!"),
@@ -344,8 +361,9 @@ object GifCatalog {
             id = "animals",
             name = "Animals",
             icon = "🐶",
+            searchQuery = "cute cat dog animal",
             items = buildItems(
-                "animals", "Animals", 0xFFCA8A04,
+                "animals", "Animals", "cute cat dog animal", 0xFFCA8A04,
                 listOf(
                     Triple("🐶", "Good Boy", "Who's a good boy!"),
                     Triple("🐱", "Cute Cat", "Purrfect vibe!"),
@@ -374,8 +392,9 @@ object GifCatalog {
             id = "food",
             name = "Food",
             icon = "🍛",
+            searchQuery = "food coffee tea",
             items = buildItems(
-                "food", "Food", 0xFFEA580C,
+                "food", "Food", "food coffee tea", 0xFFEA580C,
                 listOf(
                     Triple("🍛", "Rice & Curry", "Craving rice & curry!"),
                     Triple("☕", "Tea Time", "Tea time!"),
@@ -404,8 +423,9 @@ object GifCatalog {
             id = "work",
             name = "Work",
             icon = "💻",
+            searchQuery = "computer typing animation",
             items = buildItems(
-                "work", "Work", 0xFF475569,
+                "work", "Work", "computer typing animation", 0xFF475569,
                 listOf(
                     Triple("💻", "Coding", "Deep in work!"),
                     Triple("☕", "Coffee First", "Coffee first please!"),
@@ -434,8 +454,9 @@ object GifCatalog {
             id = "moods",
             name = "Moods",
             icon = "🌈",
+            searchQuery = "rainbow clouds animation",
             items = buildItems(
-                "moods", "Moods", 0xFF6366F1,
+                "moods", "Moods", "rainbow clouds animation", 0xFF6366F1,
                 listOf(
                     Triple("😊", "Happy", "Feeling happy!"),
                     Triple("😎", "Chillin", "Just chilling!"),
@@ -464,8 +485,9 @@ object GifCatalog {
             id = "dance",
             name = "Dance",
             icon = "💃",
+            searchQuery = "dance animation",
             items = buildItems(
-                "dance", "Dance", 0xFFC026D3,
+                "dance", "Dance", "dance animation", 0xFFC026D3,
                 listOf(
                     Triple("💃", "Salsa", "Let's dance!"),
                     Triple("🕺", "Disco", "Disco moves!"),
@@ -494,8 +516,9 @@ object GifCatalog {
             id = "music",
             name = "Music",
             icon = "🎧",
+            searchQuery = "music notes animation",
             items = buildItems(
-                "music", "Music", 0xFF0EA5E9,
+                "music", "Music", "music notes animation", 0xFF0EA5E9,
                 listOf(
                     Triple("🎧", "Headphones", "Music on, world off"),
                     Triple("🎵", "Melody", "Such a good tune!"),
@@ -524,8 +547,9 @@ object GifCatalog {
             id = "travel",
             name = "Travel",
             icon = "✈️",
+            searchQuery = "airplane train globe",
             items = buildItems(
-                "travel", "Travel", 0xFF0284C7,
+                "travel", "Travel", "airplane train globe", 0xFF0284C7,
                 listOf(
                     Triple("✈️", "Takeoff", "Ready for takeoff!"),
                     Triple("🚗", "Road Trip", "Road trip time!"),
@@ -554,8 +578,9 @@ object GifCatalog {
             id = "movies",
             name = "Movies",
             icon = "🎬",
+            searchQuery = "cinema film reel",
             items = buildItems(
-                "movies", "Movies", 0xFF334155,
+                "movies", "Movies", "cinema film reel", 0xFF334155,
                 listOf(
                     Triple("🎬", "Action!", "Lights, camera, action!"),
                     Triple("🍿", "Movie Night", "Movie night!"),
@@ -584,8 +609,9 @@ object GifCatalog {
             id = "memes",
             name = "Memes",
             icon = "🐸",
+            searchQuery = "rotating globe star animation",
             items = buildItems(
-                "memes", "Memes", 0xFF65A30D,
+                "memes", "Memes", "rotating globe star animation", 0xFF65A30D,
                 listOf(
                     Triple("🐸", "Sip Tea", "None of my business"),
                     Triple("🐶", "Fine Dog", "Everything is fine!"),
@@ -614,8 +640,9 @@ object GifCatalog {
             id = "misc",
             name = "Misc",
             icon = "✨",
+            searchQuery = "sparkle star animation",
             items = buildItems(
-                "misc", "Misc", 0xFF8B5CF6,
+                "misc", "Misc", "sparkle star animation", 0xFF8B5CF6,
                 listOf(
                     Triple("✨", "Magic", "Pure magic!"),
                     Triple("⚡", "Lightning", "So fast!"),

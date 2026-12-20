@@ -69,7 +69,7 @@ object FmKeyboardLayouts {
         "ෟ" to "ඃ"
     )
 
-    // Exact FM Abhaya character shown/typed when pressing each standard symbol key in FM mode
+    // Exact FMBindumathi / FM Abhaya character shown/typed when pressing each standard symbol key in FM mode
     val FM_SYMBOL_OUTPUT_HINTS: Map<String, String> = mapOf(
         // Primary symbol row keys
         "@" to "@",
@@ -111,7 +111,7 @@ object FmKeyboardLayouts {
         "+" to "ූ",
         "[" to "ඤ",
         "]" to "]",
-        "¡" to "¡",
+        "¡" to ".",
         "<" to "ළ",
         ">" to "ඝ",
         "¢" to "ඳි",

@@ -939,7 +939,11 @@ private fun KeyMapSection(
 
                             val hint = when (previewMode) {
                                 PreviewKeyboardMode.NORMAL -> FmKeyboardLayouts.SINHALA_LONG_PRESS_MAP[key]
+                                    ?: if (key == ",") "," else null
                                 PreviewKeyboardMode.SHIFT -> FmKeyboardLayouts.SINHALA_SHIFT_LONG_PRESS_MAP[key]
+                                    ?: if (key == ",") "," else null
+                                PreviewKeyboardMode.SYMBOLS,
+                                PreviewKeyboardMode.SYMBOLS_SHIFT -> FmKeyboardLayouts.FM_SYMBOL_OUTPUT_HINTS[key]
                                 else -> null
                             }
                             val signRes = FmKeyboardLayouts.SIGN_DRAWABLE_MAP[key]
@@ -979,7 +983,14 @@ private fun KeyMapSection(
                                         color = Color.White,
                                         fontSize = if (key == "SPACE") 13.sp else 15.sp,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = if (hint != null &&
+                                            (previewMode == PreviewKeyboardMode.SYMBOLS || previewMode == PreviewKeyboardMode.SYMBOLS_SHIFT)
+                                        ) {
+                                            Modifier.padding(top = if (key == ",") 3.dp else 6.dp)
+                                        } else {
+                                            Modifier
+                                        }
                                     )
                                 }
                                 if (hint != null) {

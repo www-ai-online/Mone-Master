@@ -3,6 +3,7 @@ package com.example.fmsinhalakeyboard
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -10,10 +11,14 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 
@@ -29,9 +34,13 @@ object GifPanelHelper {
         subTextColor: Int,
         isDarkText: Boolean,
         bottomBar: LinearLayout,
+        onlineUrls: List<String> = emptyList(),
+        statusLabel: String? = null,
+        busyItemId: String? = null,
         onSelectCategory: (Int) -> Unit,
         onSwitchToEmoji: () -> Unit,
-        onGifSelected: (GifItem) -> Unit
+        onBindPreview: (item: GifItem, onlineUrl: String?, previewView: ImageView, fallbackEmoji: TextView) -> Unit = { _, _, _, _ -> },
+        onGifSelected: (item: GifItem, onlineUrl: String?) -> Unit
     ): LinearLayout {
         fun dp(v: Int): Int = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP,
@@ -51,7 +60,7 @@ object GifPanelHelper {
             )
         }
 
-        // Header bar: Emoji / GIF switcher + count
+        // Header bar: Emoji / GIF switcher + online status/count
         val headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -120,9 +129,10 @@ object GifPanelHelper {
         headerRow.addView(gifActivePill)
 
         val countLabel = TextView(context).apply {
-            text = "${activeCategory.name} • ${activeCategory.items.size} GIFs"
+            val baseText = "${activeCategory.name} • ${activeCategory.items.size} GIFs"
+            text = if (!statusLabel.isNullOrBlank()) "$statusLabel • ${activeCategory.name}" else baseText
             setTextColor(subTextColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -131,6 +141,7 @@ object GifPanelHelper {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 1f
             )
+            setPadding(dp(6), 0, 0, 0)
         }
         headerRow.addView(countLabel)
         panel.addView(headerRow)
@@ -190,7 +201,7 @@ object GifPanelHelper {
         val scrollView = ScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(152)
+                dp(166)
             ).apply {
                 bottomMargin = dp(6)
             }
@@ -203,33 +214,39 @@ object GifPanelHelper {
             )
         }
 
-        val itemRows = activeCategory.items.chunked(2)
+        val itemRows = activeCategory.items.withIndex().chunked(2)
         for (pair in itemRows) {
             val rowLayout = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(48)
+                    dp(54)
                 ).apply {
                     bottomMargin = dp(5)
                 }
             }
             for (col in 0 until 2) {
-                val item = pair.getOrNull(col)
-                if (item != null) {
+                val indexedItem = pair.getOrNull(col)
+                if (indexedItem != null) {
+                    val itemIdx = indexedItem.index
+                    val item = indexedItem.value
+                    val resolvedOnlineUrl = item.gifUrl ?: onlineUrls.getOrNull(itemIdx)
+                    val isBusy = busyItemId == item.id
                     val accentInt = item.accentColorHex.toInt()
                     val tintBg = if (isDarkText) {
-                        Color.argb(38, Color.red(accentInt), Color.green(accentInt), Color.blue(accentInt))
+                        Color.argb(36, Color.red(accentInt), Color.green(accentInt), Color.blue(accentInt))
                     } else {
                         Color.argb(72, Color.red(accentInt), Color.green(accentInt), Color.blue(accentInt))
                     }
+
                     val card = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                         isClickable = true
                         isFocusable = true
+                        alpha = if (isBusy) 0.72f else 1f
                         contentDescription = "${item.title} GIF"
-                        setPadding(dp(8), dp(4), dp(8), dp(4))
+                        setPadding(dp(5), dp(4), dp(7), dp(4))
                         layoutParams = LinearLayout.LayoutParams(
                             0,
                             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -244,32 +261,100 @@ object GifPanelHelper {
                                 shape = GradientDrawable.RECTANGLE
                                 cornerRadius = dp(10).toFloat()
                                 setColor(tintBg)
-                                setStroke(dp(1), Color.argb(120, Color.red(accentInt), Color.green(accentInt), Color.blue(accentInt)))
+                                setStroke(
+                                    dp(1),
+                                    Color.argb(
+                                        if (isBusy) 220 else 120,
+                                        Color.red(accentInt),
+                                        Color.green(accentInt),
+                                        Color.blue(accentInt)
+                                    )
+                                )
                             },
                             null
                         )
                         setOnClickListener { v ->
                             v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(60L).withEndAction {
+                            v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(60L).withEndAction {
                                 v.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
                             }.start()
-                            onGifSelected(item)
+                            onGifSelected(item, resolvedOnlineUrl)
                         }
                     }
 
-                    val badge = TextView(context).apply {
-                        text = item.badgeEmoji
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-                        gravity = Gravity.CENTER
-                        layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply {
-                            marginEnd = dp(6)
+                    // Rounded animated GIF preview box
+                    val thumbCorner = dp(7).toFloat()
+                    val thumbBox = FrameLayout(context).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(54), dp(42)).apply {
+                            marginEnd = dp(7)
                         }
                         background = GradientDrawable().apply {
-                            shape = GradientDrawable.OVAL
-                            setColor(Color.argb(55, 255, 255, 255))
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = thumbCorner
+                            setColor(Color.argb(95, Color.red(accentInt), Color.green(accentInt), Color.blue(accentInt)))
+                        }
+                        clipToOutline = true
+                        outlineProvider = object : ViewOutlineProvider() {
+                            override fun getOutline(view: View, outline: Outline) {
+                                outline.setRoundRect(0, 0, view.width, view.height, thumbCorner)
+                            }
                         }
                     }
-                    card.addView(badge)
+
+                    val previewImage = ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        tag = item.id
+                        contentDescription = "${item.title} preview"
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    }
+
+                    val fallbackEmoji = TextView(context).apply {
+                        text = item.badgeEmoji
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
+                        gravity = Gravity.CENTER
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    }
+
+                    val gifCornerBadge = TextView(context).apply {
+                        text = if (resolvedOnlineUrl != null) "HD" else "GIF"
+                        setTextColor(Color.WHITE)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 7.5f)
+                        typeface = Typeface.DEFAULT_BOLD
+                        setPadding(dp(3), dp(1), dp(3), dp(1))
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            Gravity.BOTTOM or Gravity.END
+                        ).apply {
+                            marginEnd = dp(2)
+                            bottomMargin = dp(2)
+                        }
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = dp(3).toFloat()
+                            setColor(Color.argb(175, 0, 0, 0))
+                        }
+                    }
+
+                    thumbBox.addView(fallbackEmoji)
+                    thumbBox.addView(previewImage)
+                    thumbBox.addView(gifCornerBadge)
+
+                    if (isBusy) {
+                        val spinner = ProgressBar(context).apply {
+                            isIndeterminate = true
+                            indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
+                            layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
+                        }
+                        thumbBox.addView(spinner)
+                    }
+                    card.addView(thumbBox)
 
                     val textCol = LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
@@ -282,13 +367,13 @@ object GifPanelHelper {
                     val titleView = TextView(context).apply {
                         text = item.title
                         setTextColor(textColor)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                         typeface = Typeface.DEFAULT_BOLD
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
                     }
                     val captionView = TextView(context).apply {
-                        text = item.caption
+                        text = if (isBusy) "Sending GIF…" else item.caption
                         setTextColor(subTextColor)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
                         maxLines = 1
@@ -298,19 +383,9 @@ object GifPanelHelper {
                     textCol.addView(captionView)
                     card.addView(textCol)
 
-                    val gifBadge = TextView(context).apply {
-                        text = "GIF"
-                        setTextColor(Color.WHITE)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
-                        typeface = Typeface.DEFAULT_BOLD
-                        setPadding(dp(4), dp(1), dp(4), dp(1))
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.RECTANGLE
-                            cornerRadius = dp(4).toFloat()
-                            setColor(accentInt)
-                        }
-                    }
-                    card.addView(gifBadge)
+                    // Trigger async cache / online preview binding
+                    onBindPreview(item, resolvedOnlineUrl, previewImage, fallbackEmoji)
+
                     rowLayout.addView(card)
                 } else {
                     val spacer = FrameLayout(context).apply {
