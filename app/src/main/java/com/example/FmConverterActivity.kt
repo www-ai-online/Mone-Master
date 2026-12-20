@@ -69,14 +69,32 @@ class FmConverterActivity : ComponentActivity() {
             null
         }
 
+        val fmBindumathiFont: Typeface? = try {
+            ResourcesCompat.getFont(this, R.font.fm_bindumathi)
+        } catch (_: Exception) {
+            try {
+                ResourcesCompat.getFont(this, R.font.fm_bindu)
+            } catch (_: Exception) {
+                try {
+                    Typeface.createFromAsset(assets, "fonts/fm_bindumathi.ttf")
+                } catch (_: Exception) {
+                    try {
+                        Typeface.createFromAsset(assets, "fm_bindumathi.ttf")
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+        }
+
         fun renderOutput(inputStr: String) {
             val converted = FmConverter.convert(inputStr, direction)
             rawConvertedOutput = converted
             tvCharCount.text = "${inputStr.length} chars"
 
             if (direction == FmConverter.Direction.UNICODE_TO_FM) {
-                // Show genuine FM Abhaya Sinhala glyphs in preview while copying true legacy FM ASCII
-                etOutput.typeface = abhayaFont ?: Typeface.DEFAULT
+                // Show genuine FM Sinhala glyphs in preview while copying true legacy FM ASCII
+                etOutput.typeface = fmBindumathiFont ?: abhayaFont ?: Typeface.DEFAULT
                 etOutput.setText(inputStr)
                 if (converted.isNotEmpty()) {
                     tvRawAsciiPreview.text = "FM ASCII (Copy): $converted"
@@ -95,12 +113,12 @@ class FmConverterActivity : ComponentActivity() {
             if (direction == FmConverter.Direction.UNICODE_TO_FM) {
                 tvDirection.text = "Unicode → FM (Abhaya)"
                 tvOutputLabel.text = "FM Sinhala Preview"
-                etInput.typeface = Typeface.DEFAULT
+                etInput.typeface = abhayaFont ?: Typeface.DEFAULT
                 etInput.hint = "Type Sinhala Unicode text here..."
             } else {
                 tvDirection.text = "FM → Unicode"
                 tvOutputLabel.text = "Sinhala Unicode Output"
-                etInput.typeface = Typeface.MONOSPACE
+                etInput.typeface = fmBindumathiFont ?: abhayaFont ?: Typeface.DEFAULT
                 etInput.hint = "Paste legacy FM text (e.g., isxy,)..."
             }
             renderOutput(etInput.text.toString())

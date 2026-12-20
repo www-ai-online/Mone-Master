@@ -38,4 +38,13 @@ class ExampleRobolectricTest {
     val loaded = com.example.fmsinhalakeyboard.TopBarStyleManager.getStyle(context)
     assertEquals(style, loaded)
   }
+
+  @Test
+  fun `fm bindumathi font loads from resources`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val font = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.fm_bindumathi)
+    org.junit.Assert.assertNotNull(font)
+    val fontBindu = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.fm_bindu)
+    org.junit.Assert.assertNotNull(fontBindu)
+  }
 }

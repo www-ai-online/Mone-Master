@@ -1706,15 +1706,21 @@ class FmSinhalaImeService : InputMethodService() {
                             setTextColor(effectiveHintColor)
                             setTextSize(
                                 TypedValue.COMPLEX_UNIT_SP,
-                                if (fmSymbolHint != null) 9.5f else 10.5f
+                                when {
+                                    fmSymbolHint != null && cornerHint.length > 1 -> 8f
+                                    fmSymbolHint != null -> 9.5f
+                                    else -> 10.5f
+                                }
                             )
                             typeface = if (fmSymbolHint != null) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                             includeFontPadding = false
+                            maxLines = 1
+                            isSingleLine = true
                             alpha = if (fmSymbolHint != null) 0.9f else 1f
                             gravity = Gravity.TOP or Gravity.END
                             isClickable = false
                             isFocusable = false
-                            setPadding(0, dp(2), dp(3.5f), 0)
+                            setPadding(0, dp(2), dp(3f), 0)
                             layoutParams = FrameLayout.LayoutParams(
                                 FrameLayout.LayoutParams.MATCH_PARENT,
                                 FrameLayout.LayoutParams.MATCH_PARENT

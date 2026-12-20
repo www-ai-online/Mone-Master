@@ -46,13 +46,30 @@ object FmConverterDialog {
         } catch (_: Exception) {
             null
         }
+        val fmBindumathiFont: Typeface? = try {
+            ResourcesCompat.getFont(context, R.font.fm_bindumathi)
+        } catch (_: Exception) {
+            try {
+                ResourcesCompat.getFont(context, R.font.fm_bindu)
+            } catch (_: Exception) {
+                try {
+                    Typeface.createFromAsset(context.assets, "fonts/fm_bindumathi.ttf")
+                } catch (_: Exception) {
+                    try {
+                        Typeface.createFromAsset(context.assets, "fm_bindumathi.ttf")
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+        }
         var direction = FmConverter.Direction.UNICODE_TO_FM
         var rawOutput = ""
 
         fun renderOutput(inputStr: String) {
             rawOutput = FmConverter.convert(inputStr, direction)
             if (direction == FmConverter.Direction.UNICODE_TO_FM) {
-                tvOutput.typeface = abhayaFont ?: Typeface.DEFAULT
+                tvOutput.typeface = fmBindumathiFont ?: abhayaFont ?: Typeface.DEFAULT
                 tvOutput.text = inputStr
                 if (rawOutput.isNotEmpty()) {
                     tvRawAscii.text = "FM ASCII (Copy): $rawOutput"
@@ -70,10 +87,10 @@ object FmConverterDialog {
         fun updateFontsAndResult() {
             if (direction == FmConverter.Direction.UNICODE_TO_FM) {
                 tvDirection.text = "Unicode → FM (Abhaya)"
-                etInput.typeface = Typeface.DEFAULT
+                etInput.typeface = abhayaFont ?: Typeface.DEFAULT
             } else {
                 tvDirection.text = "FM → Unicode"
-                etInput.typeface = Typeface.MONOSPACE
+                etInput.typeface = fmBindumathiFont ?: abhayaFont ?: Typeface.DEFAULT
             }
             renderOutput(etInput.text.toString())
         }

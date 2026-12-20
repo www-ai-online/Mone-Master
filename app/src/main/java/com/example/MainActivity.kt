@@ -1008,10 +1008,11 @@ private fun KeyMapSection(
                                         Text(
                                             text = hint,
                                             color = Color(0xFFCBD5E1),
-                                            fontSize = 8.5.sp,
+                                            fontSize = if (hint.length > 1) 7.sp else 8.5.sp,
+                                            maxLines = 1,
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
-                                                .padding(top = 1.dp, end = 3.dp)
+                                                .padding(top = 1.dp, end = 2.dp)
                                         )
                                     }
                                 }
