@@ -8,6 +8,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.os.IBinder
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
@@ -47,18 +48,22 @@ object FmConverterDialog {
             null
         }
         val fmBindumathiFont: Typeface? = try {
-            ResourcesCompat.getFont(context, R.font.fm_bindumathi)
+            Typeface.createFromAsset(context.assets, "fm_bindumathi.ttf")
         } catch (_: Exception) {
             try {
-                ResourcesCompat.getFont(context, R.font.fm_bindu)
+                Typeface.createFromAsset(context.assets, "fonts/fm_bindumathi.ttf")
             } catch (_: Exception) {
                 try {
-                    Typeface.createFromAsset(context.assets, "fonts/fm_bindumathi.ttf")
+                    Typeface.createFromAsset(context.assets, "fm_bindu.ttf")
                 } catch (_: Exception) {
                     try {
-                        Typeface.createFromAsset(context.assets, "fm_bindumathi.ttf")
+                        ResourcesCompat.getFont(context, R.font.fm_bindumathi)
                     } catch (_: Exception) {
-                        null
+                        try {
+                            ResourcesCompat.getFont(context, R.font.fm_bindu)
+                        } catch (_: Exception) {
+                            null
+                        }
                     }
                 }
             }
@@ -70,7 +75,11 @@ object FmConverterDialog {
             rawOutput = FmConverter.convert(inputStr, direction)
             if (direction == FmConverter.Direction.UNICODE_TO_FM) {
                 tvOutput.typeface = fmBindumathiFont ?: abhayaFont ?: Typeface.DEFAULT
-                tvOutput.text = inputStr
+                if (inputStr.isEmpty()) {
+                    tvOutput.text = "මෙතැන FM සිංහල පෙරදසුන දිස්වේ..."
+                } else {
+                    tvOutput.text = inputStr
+                }
                 if (rawOutput.isNotEmpty()) {
                     tvRawAscii.text = "FM ASCII (Copy): $rawOutput"
                     tvRawAscii.visibility = View.VISIBLE
@@ -79,18 +88,27 @@ object FmConverterDialog {
                 }
             } else {
                 tvOutput.typeface = abhayaFont ?: Typeface.DEFAULT
-                tvOutput.text = rawOutput
+                if (inputStr.isEmpty()) {
+                    tvOutput.text = "මෙතැන යුනිකෝඩ් සිංහල ප්‍රතිඵලය දිස්වේ..."
+                } else {
+                    tvOutput.text = rawOutput
+                }
                 tvRawAscii.visibility = View.GONE
             }
         }
 
         fun updateFontsAndResult() {
             if (direction == FmConverter.Direction.UNICODE_TO_FM) {
-                tvDirection.text = "Unicode → FM (Abhaya)"
+                etInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 etInput.typeface = abhayaFont ?: Typeface.DEFAULT
+                tvDirection.text = "Unicode → FM (Abhaya)"
             } else {
+                // Keep FM ASCII input in plain system font so typed characters (e.g. "ui", "isxy,") stay readable
+                etInput.inputType = InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                    InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                etInput.typeface = Typeface.DEFAULT
                 tvDirection.text = "FM → Unicode"
-                etInput.typeface = fmBindumathiFont ?: abhayaFont ?: Typeface.DEFAULT
             }
             renderOutput(etInput.text.toString())
         }
@@ -110,9 +128,9 @@ object FmConverterDialog {
             } else {
                 FmConverter.Direction.UNICODE_TO_FM
             }
+            updateFontsAndResult()
             etInput.setText(currentOut)
             etInput.setSelection(currentOut.length)
-            updateFontsAndResult()
         }
 
         btnCopy.setOnClickListener {

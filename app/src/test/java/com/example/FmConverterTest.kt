@@ -177,4 +177,27 @@ class FmConverterTest {
         assertEquals("(", FmConverter.convertUniToFm(":"))
         assertEquals("2026 w, l.", FmConverter.convertUniToFm("2026 අ, ක."))
     }
+
+    @Test
+    fun convertsCMapsToKkiAndZToUduKomaAndMixedTextAccurately() {
+        assertEquals("ක්", FmConverter.fmToUnicode("C"))
+        assertEquals("‘", FmConverter.fmToUnicode("z"))
+        assertEquals("’", FmConverter.fmToUnicode("Z"))
+        assertEquals("සිංහල email සිංහල භාෂාව", FmConverter.fmToUnicode("isxy, email සිංහල භාෂාව"))
+    }
+
+    @Test
+    fun preservesStandaloneSymbolHintGlyphsInFmToUnicode() {
+        val standalone = listOf(
+            "?", "ඃ", "/", ")", "©", "-", ".", ":", "*",
+            "ව", "ඤ", "´", "ට", "න", "ළ", "ඪ", ",",
+            "ඩ", "ද්‍ර", "ඳෙ", "ඳු", "■", "කඩ", "(", "ඔ",
+            "ශ්‍ර", "ධ", "ද", "ධු", "\"", "%", "ස"
+        )
+        for (glyph in standalone) {
+            assertEquals("Expected $glyph to remain unchanged in FM->Unicode", glyph, FmConverter.fmToUnicode(glyph))
+        }
+        // Contextual ´ still decodes as ඕ inside FM words
+        assertEquals("ඕනෑම", FmConverter.fmToUnicode("´kEu"))
+    }
 }

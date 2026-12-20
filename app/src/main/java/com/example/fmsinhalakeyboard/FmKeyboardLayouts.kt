@@ -120,6 +120,11 @@ object FmKeyboardLayouts {
         "¿" to "ළ"
     )
 
+    val FM_ENG_KEY_HINTS: Map<String, String> = mapOf(
+        "z" to "‘",
+        "Z" to "’"
+    )
+
     // Vector glyphs without Unicode dotted circles (◌) for standalone signs & hints
     val SIGN_DRAWABLE_MAP: Map<String, Int> = mapOf(
         "ු" to R.drawable.ic_sign_u,

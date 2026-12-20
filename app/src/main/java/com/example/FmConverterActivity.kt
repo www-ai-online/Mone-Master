@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
 import android.widget.Button
@@ -70,18 +71,22 @@ class FmConverterActivity : ComponentActivity() {
         }
 
         val fmBindumathiFont: Typeface? = try {
-            ResourcesCompat.getFont(this, R.font.fm_bindumathi)
+            Typeface.createFromAsset(assets, "fm_bindumathi.ttf")
         } catch (_: Exception) {
             try {
-                ResourcesCompat.getFont(this, R.font.fm_bindu)
+                Typeface.createFromAsset(assets, "fonts/fm_bindumathi.ttf")
             } catch (_: Exception) {
                 try {
-                    Typeface.createFromAsset(assets, "fonts/fm_bindumathi.ttf")
+                    Typeface.createFromAsset(assets, "fm_bindu.ttf")
                 } catch (_: Exception) {
                     try {
-                        Typeface.createFromAsset(assets, "fm_bindumathi.ttf")
+                        ResourcesCompat.getFont(this, R.font.fm_bindumathi)
                     } catch (_: Exception) {
-                        null
+                        try {
+                            ResourcesCompat.getFont(this, R.font.fm_bindu)
+                        } catch (_: Exception) {
+                            null
+                        }
                     }
                 }
             }
@@ -93,9 +98,13 @@ class FmConverterActivity : ComponentActivity() {
             tvCharCount.text = "${inputStr.length} chars"
 
             if (direction == FmConverter.Direction.UNICODE_TO_FM) {
-                // Show genuine FM Sinhala glyphs in preview while copying true legacy FM ASCII
+                // Show genuine FM Sinhala glyphs in preview using FM font while copying true legacy FM ASCII
                 etOutput.typeface = fmBindumathiFont ?: abhayaFont ?: Typeface.DEFAULT
-                etOutput.setText(inputStr)
+                if (inputStr.isEmpty()) {
+                    etOutput.setText("මෙතැන FM සිංහල පෙරදසුන දිස්වේ...")
+                } else {
+                    etOutput.setText(inputStr)
+                }
                 if (converted.isNotEmpty()) {
                     tvRawAsciiPreview.text = "FM ASCII (Copy): $converted"
                     tvRawAsciiPreview.visibility = View.VISIBLE
@@ -103,22 +112,32 @@ class FmConverterActivity : ComponentActivity() {
                     tvRawAsciiPreview.visibility = View.GONE
                 }
             } else {
+                // FM -> Unicode: output is Unicode Sinhala
                 etOutput.typeface = abhayaFont ?: Typeface.DEFAULT
-                etOutput.setText(converted)
+                if (inputStr.isEmpty()) {
+                    etOutput.setText("මෙතැන යුනිකෝඩ් සිංහල ප්‍රතිඵලය දිස්වේ...")
+                } else {
+                    etOutput.setText(converted)
+                }
                 tvRawAsciiPreview.visibility = View.GONE
             }
         }
 
         fun updateUiState() {
             if (direction == FmConverter.Direction.UNICODE_TO_FM) {
+                etInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                etInput.typeface = abhayaFont ?: Typeface.DEFAULT
                 tvDirection.text = "Unicode → FM (Abhaya)"
                 tvOutputLabel.text = "FM Sinhala Preview"
-                etInput.typeface = abhayaFont ?: Typeface.DEFAULT
                 etInput.hint = "Type Sinhala Unicode text here..."
             } else {
+                // Keep FM ASCII input in plain system font so typed characters (e.g. "ui", "isxy,") stay readable
+                etInput.inputType = InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                    InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                etInput.typeface = Typeface.DEFAULT
                 tvDirection.text = "FM → Unicode"
                 tvOutputLabel.text = "Sinhala Unicode Output"
-                etInput.typeface = fmBindumathiFont ?: abhayaFont ?: Typeface.DEFAULT
                 etInput.hint = "Paste legacy FM text (e.g., isxy,)..."
             }
             renderOutput(etInput.text.toString())
@@ -139,9 +158,9 @@ class FmConverterActivity : ComponentActivity() {
             } else {
                 FmConverter.Direction.UNICODE_TO_FM
             }
+            updateUiState()
             etInput.setText(nextInput)
             etInput.setSelection(nextInput.length)
-            updateUiState()
         }
 
         btnClear.setOnClickListener {

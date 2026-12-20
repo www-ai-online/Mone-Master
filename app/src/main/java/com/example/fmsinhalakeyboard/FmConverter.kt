@@ -116,7 +116,10 @@ object FmConverter {
         "ො" to "fd", "ෝ" to "fda", "ෞ" to "f!", "ඃ" to "#",
         "ෟ" to "!", "ං" to "x", "ංඃ" to "x#", "්‍ර" to "%", "්‍ය" to "H",
         "ද\u0DCA\u200Dර" to "ø",
-        ":" to "("
+        ":" to "(",
+        "‘" to "z",
+        "’" to "Z",
+        "ක්" to "C"
     )
 
     private val MAX_KEY_LEN = FM_KEY_MAP.keys.maxOf { it.length }
@@ -198,6 +201,9 @@ object FmConverter {
         map["&"] = ")"
         map["\""] = ","
         map["'"] = "."
+        map["C"] = "ක්"
+        map["z"] = "‘"
+        map["Z"] = "’"
         for ((uni, fm) in FM_KEY_MAP) {
             if (!map.containsKey(fm)) {
                 map[fm] = uni
@@ -217,7 +223,41 @@ object FmConverter {
 
     fun unicodeToFm(text: String): String = convertUniToFm(text)
 
+    private val COMMON_ENGLISH_WORDS = setOf(
+        "email", "gmail", "yahoo", "hotmail", "com", "org", "net", "edu", "gov",
+        "http", "https", "www", "facebook", "whatsapp", "telegram", "twitter", "instagram",
+        "hello", "hi", "hey", "welcome", "thank", "thanks", "please", "yes", "no",
+        "test", "app", "keyboard", "sinhala", "lanka", "type", "converter", "mobile",
+        "android", "google", "apple", "version", "update", "download", "file", "text"
+    )
+
+    private fun isEnglishWord(word: String): Boolean {
+        val lower = word.lowercase()
+        if (lower in COMMON_ENGLISH_WORDS) return true
+        if (lower.contains("@") || lower.startsWith("http://") || lower.startsWith("https://") || lower.contains(".com")) return true
+        return false
+    }
+
     fun fmToUnicode(text: String): String {
+        if (text.isEmpty()) return ""
+        val parts = text.split(Regex("(?<=\\s)|(?=\\s)"))
+        val out = StringBuilder(text.length)
+        for (part in parts) {
+            if (part.any { it in '\u0D80'..'\u0DFF' }) {
+                out.append(part)
+            } else {
+                val trimmed = part.trim()
+                if (trimmed.isNotEmpty() && trimmed.all { it.isLetter() } && isEnglishWord(trimmed)) {
+                    out.append(part)
+                } else {
+                    out.append(convertFmSegmentToUnicode(part))
+                }
+            }
+        }
+        return out.toString()
+    }
+
+    private fun convertFmSegmentToUnicode(text: String): String {
         if (text.isEmpty()) return ""
         val out = StringBuilder(text.length)
         var inFmWordContext = false
@@ -336,14 +376,14 @@ object FmConverter {
 
     private fun isFmLetterOrExt(c: Char): Boolean {
         if (c in 'a'..'z' || c in 'A'..'Z') return true
-        return (c != '¡' && c.code in 0x00A0..0x024F) || c == '™' || c == '–' || c == '—' || c == '“' || c == '”'
+        return (c != '¡' && c != '´' && c.code in 0x00A0..0x024F) || c == '™' || c == '–' || c == '—' || c == '“' || c == '”'
     }
 
     private val UNCONDITIONAL_FM_PUNCTUATION: Set<Char> = setOf('$', '¡', '^', '&')
 
     private val AMBIGUOUS_FM_SYMBOLS: Set<Char> = setOf(
         '.', ',', ';', ':', '(', ')', '-', '\'', '"', '|', '/',
-        '<', '>', '[', ']', '{', '}', '~', '*', '?', '=', '+', '%', '!', '#'
+        '<', '>', '[', ']', '{', '}', '~', '*', '?', '=', '+', '%', '!', '#', '´'
     )
 
     private fun matchFmConsonant(text: String, start: Int): Pair<Int, String>? {

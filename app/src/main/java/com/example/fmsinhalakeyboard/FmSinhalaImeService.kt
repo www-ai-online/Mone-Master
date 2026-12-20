@@ -1406,6 +1406,7 @@ class FmSinhalaImeService : InputMethodService() {
                 val fmSymbolHint = if (isFmMode) {
                     when (panelKey) {
                         PanelKey.SYMBOLS, PanelKey.SYMBOLS_SHIFT -> FmKeyboardLayouts.FM_SYMBOL_OUTPUT_HINTS[key]
+                        PanelKey.ENG_NORMAL, PanelKey.ENG_SHIFT, PanelKey.ENG_CAPS -> FmKeyboardLayouts.FM_ENG_KEY_HINTS[key]
                         PanelKey.SIN_NORMAL, PanelKey.SIN_SHIFT -> if (key == ",") "," else null
                         else -> null
                     }
@@ -3161,7 +3162,7 @@ class FmSinhalaImeService : InputMethodService() {
             }
             "," -> {
                 composer.reset()
-                val outComma = if (isFmMode && currentMode != Mode.ENGLISH) "\"" else ","
+                val outComma = if (isFmMode && currentMode == Mode.SINHALA) "\"" else ","
                 ic.commitText(outComma, 1)
                 if (isShift && !isCapsLock && currentMode != Mode.SYMBOLS) {
                     isShift = false
@@ -3191,6 +3192,16 @@ class FmSinhalaImeService : InputMethodService() {
                 }
             }
             else -> {
+                if (currentMode == Mode.SYMBOLS && isFmMode) {
+                    val mappedSym = FmKeyboardLayouts.FM_SYMBOL_OUTPUT_HINTS[key] ?: key
+                    ic.commitText(mappedSym, 1)
+                    if (isShift && !isCapsLock) {
+                        isShift = false
+                        syncUiVisibility()
+                    }
+                    hideSuggestions()
+                    return
+                }
                 if (currentMode != Mode.SINHALA) {
                     val uppercase = currentMode == Mode.ENGLISH && (isShift || isCapsLock)
                     val out = if (uppercase) key.uppercase() else key

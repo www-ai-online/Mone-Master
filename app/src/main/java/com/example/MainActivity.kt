@@ -673,11 +673,7 @@ private fun ConverterSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("unicode_converter_input"),
-                    textStyle = if (isUniToFm) {
-                        TextStyle(fontSize = 16.sp)
-                    } else {
-                        TextStyle(fontFamily = fmFontFamily, fontSize = 18.sp)
-                    },
+                    textStyle = TextStyle(fontSize = 16.sp),
                     placeholder = {
                         Text(
                             if (isUniToFm) {
@@ -944,6 +940,7 @@ private fun KeyMapSection(
                                     ?: if (key == ",") "," else null
                                 PreviewKeyboardMode.SYMBOLS,
                                 PreviewKeyboardMode.SYMBOLS_SHIFT -> FmKeyboardLayouts.FM_SYMBOL_OUTPUT_HINTS[key]
+                                PreviewKeyboardMode.ENGLISH -> FmKeyboardLayouts.FM_ENG_KEY_HINTS[key]
                                 else -> null
                             }
                             val signRes = FmKeyboardLayouts.SIGN_DRAWABLE_MAP[key]
